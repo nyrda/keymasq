@@ -647,7 +647,8 @@ profile change. See the
 - **While trigger is held** activates the profile until that trigger is
   released. If the trigger was released before playback reaches the action,
   nothing happens. Playback without a trigger, such as from the GUI or CLI,
-  skips these actions as well.
+  skips these actions as well. When a looping macro repeats the action while
+  the trigger stays held, the running activation is kept as it is.
 - **Persistent**, **One-shot**, and timeout modes also work without a trigger.
   Persistent actions write `enabled` to the profile file, as mapping actions do.
 - Profile activation and deactivation macros skip profile actions, including

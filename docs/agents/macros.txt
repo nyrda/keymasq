@@ -157,7 +157,9 @@ like profile mapping actions and take the same optional `deactivation` table
 switch. The trigger is the mapped input that started the root macro, shared
 by called children. `on_trigger_end` activates only while that trigger is
 held: the event is skipped when the trigger was already released or the
-playback has no trigger (GUI, CLI). Profile activation and deactivation
+playback has no trigger (GUI, CLI). Repeating the same `on_trigger_end`
+enable while the trigger stays held (looping macros) keeps the running
+activation. Profile activation and deactivation
 macros, and the children they call, skip all profile events. Profiles never
 remap macro output.
 

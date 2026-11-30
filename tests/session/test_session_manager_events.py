@@ -796,6 +796,40 @@ async def test_lifetime_profile_enable_creates_runtime_activation_without_persis
     assert reloaded.get_profile("Nav").config.enabled is False
 
 
+@pytest.mark.parametrize(
+    ("deactivation", "expected_activations"),
+    [
+        pytest.param({"on_trigger_end": True}, 1, id="while-held-repeat-is-skipped"),
+        pytest.param({"after_actions": 1}, 2, id="one-shot-repeat-rearms"),
+    ],
+)
+@pytest.mark.asyncio
+async def test_lifetime_profile_enable_repeat_from_same_trigger(
+    temp_config_dir,
+    deactivation: dict[str, object],
+    expected_activations: int,
+) -> None:
+    manager = SessionManager()
+    manager.client.send_command = AsyncMock(return_value=SimpleNamespace(status="ok", data={}))
+    manager.profiles.save_profile(ProfileConfig(name="Nav", enabled=False, is_permanent=True))
+    trigger = {
+        "action_type": "profile_enable",
+        "profile_name": "Nav",
+        "source_device": "1234:5678",
+        "source_button": "btn_back",
+        "trigger_id": "1234:5678:btn_back",
+        "deactivation": deactivation,
+    }
+
+    await session_events_module.handle_profile_trigger(manager, dict(trigger))
+    await session_events_module.handle_profile_trigger(manager, dict(trigger))
+
+    track_calls = _sent_daemon_commands(manager, CommandType.TRACK_PROFILE_ACTIVATION)
+    assert len(track_calls) == expected_activations
+    activation = manager.profile_state.runtime_profile_activations["Nav"]
+    assert track_calls[-1].data["activation_id"] == activation.activation_id
+
+
 @pytest.mark.asyncio
 async def test_lifetime_profile_enable_rolls_back_when_daemon_tracking_fails(
     temp_config_dir,

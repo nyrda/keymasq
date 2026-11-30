@@ -625,7 +625,8 @@ layer.
 
 If the selected target profile is already enabled, the editor disables the
 activation controls. Disable that profile first to use it as a temporary
-layer.
+layer. An existing action that you confirm with the same action and profile
+keeps its saved activation mode.
 
 TOML stores temporary activation settings under `deactivation` on profile actions:
 

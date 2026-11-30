@@ -585,11 +585,21 @@ async def _handle_lifetime_profile_trigger(
             await coordinator.cancel_runtime_profile_activation(manager, profile_name)
         return
 
-    manager.profile_state.runtime_profile_activation_seq += 1
-    activation_id = uuid.uuid4().hex
     trigger_id = str(data.get("trigger_id", "") or "").strip()
     if not trigger_id:
         trigger_id = f"{data.get('source_device', '')}:{data.get('source_button', '')}"
+    current = manager.profile_state.runtime_profile_activations.get(profile_name)
+    if (
+        action_type == ActionType.PROFILE_ENABLE.value
+        and current is not None
+        and current.trigger_id == trigger_id
+        and current.deactivation == deactivation
+        and deactivation == ProfileDeactivationPolicy(on_trigger_end=True)
+    ):
+        return
+
+    manager.profile_state.runtime_profile_activation_seq += 1
+    activation_id = uuid.uuid4().hex
     activation = RuntimeProfileActivation(
         profile_name=profile_name,
         activation_id=activation_id,

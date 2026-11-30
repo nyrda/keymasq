@@ -2984,7 +2984,7 @@ def test_key_selector_dialog_profile_lifetime_requires_disabled_profile(monkeypa
     assert len(results) == 1
     assert results[0].action_type == ActionType.PROFILE_ENABLE
     assert results[0].profile_name == "Desktop"
-    assert results[0].profile_deactivation is None
+    assert results[0].profile_deactivation == ProfileDeactivationPolicy(after_actions=1)
 
 
 def test_key_selector_dialog_shows_hyprland_actions_for_active_listener_or_saved_action():

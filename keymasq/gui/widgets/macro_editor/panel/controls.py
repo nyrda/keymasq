@@ -186,11 +186,11 @@ def control_editor_state(
         }[control.mode]
         return replace(
             base,
-            title="Profile Action",
+            title="Profile",
             detail=f"{verb}{_profile_lifetime_suffix(_control_to_profile_action(control))}",
             title_context=control.profile_name or "<missing profile>",
             mode_label="Profile",
-            change_label="Change Profile Action...",
+            change_label="Change Profile...",
             show_change=True,
         )
     return base

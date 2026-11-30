@@ -172,7 +172,7 @@ It is available when the session supports compositor dispatch.
 
 **Profile Action** opens the profile picker from normal mappings. Choose
 Enable, Disable, or Toggle, the profile, and an activation mode. The **P**
-marker remains editable, and **Change Profile Action...** in its properties
+marker remains editable, and **Change Profile...** in its properties
 opens the picker again. See [Profile actions](macros.md#profile-actions).
 
 ## Select actions or time

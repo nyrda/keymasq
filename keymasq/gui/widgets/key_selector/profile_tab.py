@@ -7,7 +7,11 @@ gi.require_version("Gtk", "4.0")
 
 from gi.repository import GLib, Gtk  # pyright: ignore[reportAttributeAccessIssue]
 
-from keymasq.common.model.actions import MappingAction, ProfileDeactivationPolicy
+from keymasq.common.model.actions import (
+    MappingAction,
+    ProfileDeactivationPolicy,
+    normalize_profile_deactivation_policy,
+)
 from keymasq.common.model.core import ActionType
 from keymasq.gui.session_client import session_request_async
 
@@ -489,6 +493,18 @@ class ProfileTabMixin:
         )
         self._emit_selected_action(action)
 
+    def _unchanged_saved_profile_deactivation(
+        self,
+        action_type: ActionType,
+    ) -> ProfileDeactivationPolicy | None:
+        saved = self._saved_profile_selection
+        if saved is None or saved[:2] != (
+            self._selected_profile_action,
+            self._selected_profile_name,
+        ):
+            return None
+        return normalize_profile_deactivation_policy(action_type, saved[2])
+
     def _profile_deactivation_policy(
         self,
         action_type: ActionType,
@@ -496,7 +512,7 @@ class ProfileTabMixin:
         if action_type not in (ActionType.PROFILE_ENABLE, ActionType.PROFILE_TOGGLE):
             return None
         if self._profile_lifetime_blocked():
-            return None
+            return self._unchanged_saved_profile_deactivation(action_type)
         preset = self._coerce_profile_lifetime_preset(self._profile_lifetime_preset)
         if preset == "while_trigger_active":
             if action_type == ActionType.PROFILE_ENABLE:

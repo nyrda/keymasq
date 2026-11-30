@@ -19,6 +19,7 @@ from keymasq.common.model.actions import (
     DEFAULT_NATURAL_MOUSE_MOVE_TOLERANCE,
     DEFAULT_REPEAT_CATEGORIES,
     MappingAction,
+    ProfileDeactivationPolicy,
 )
 from keymasq.common.model.analog import AnalogControlConfig
 from keymasq.common.model.core import ActionType
@@ -203,6 +204,9 @@ class KeySelectorDialog(
         self._profile_custom_action_count: bool = False
         self._profile_custom_timeout: bool = False
         self._profile_lifetime_selection_updating: bool = False
+        self._saved_profile_selection: tuple[str, str, ProfileDeactivationPolicy | None] | None = (
+            None
+        )
         self._profile_lifetime_model_keys: list[str] = []
         self._selected_gamepad_output_id: str | None = (
             current_action.output_id
@@ -285,6 +289,11 @@ class KeySelectorDialog(
                     self._selected_profile_action = "disable"
                 else:
                     self._selected_profile_action = "toggle"
+                self._saved_profile_selection = (
+                    self._selected_profile_action,
+                    self._selected_profile_name,
+                    current_action.profile_deactivation,
+                )
             elif current_action.action_type in (
                 ActionType.MOUSE_MOVE_REL,
                 ActionType.MOUSE_MOVE_ABS,

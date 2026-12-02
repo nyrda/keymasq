@@ -48,6 +48,12 @@ interrupts every function of that device, including audio or storage. If port
 control is unavailable, reconnect the device by hand. **Copy diagnostics**
 collects the technical details for a bug report.
 
+If the device disconnects while Keymasq reloads its driver, the row says so and
+access is restored. Retry once the device is back. A virtual device created by
+another program, such as a uhid controller, disappears this way when that
+program closes it on a driver stop. That program must keep the device through a
+driver stop and start before Keymasq can mask it.
+
 ## Turning masking off
 
 Turn the switch **off** to restore the device's access and disable its saved

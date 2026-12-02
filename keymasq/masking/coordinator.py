@@ -452,8 +452,10 @@ class MaskReservation:
         except Exception as exc:
             log.exception("Hardware masking failed")
             self.state["error"] = str(exc)
+            code = getattr(exc, "code", None)
+            if isinstance(code, str) and code:
+                self.state["error_code"] = code
             if isinstance(exc, DeviceInUseError):
-                self.state["error_code"] = "device_in_use"
                 self.state["blocking_application"] = exc.application
             # The daemon coordinator performs serialized recovery.
             self.activation_deadline = self.clock()

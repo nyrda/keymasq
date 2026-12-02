@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import errno
 import fcntl
 import json
 import logging
@@ -39,6 +40,22 @@ class MaskOperationError(OSError):
     def __init__(self, code: str, message: str) -> None:
         self.code = code
         super().__init__(message)
+
+
+class DeviceRemovedError(MaskOperationError):
+    """The device left sysfs while its driver was being reloaded."""
+
+    def __init__(self, *, virtual: bool) -> None:
+        super().__init__(
+            "device_removed",
+            "The device was removed while Keymasq reloaded its driver. "
+            + (
+                "The program that creates this virtual device must keep it "
+                "through a driver stop and start."
+                if virtual
+                else "Reconnect it and retry."
+            ),
+        )
 
 
 class DeviceAbsentError(ValueError):
@@ -558,6 +575,17 @@ class LinuxMaskBackend:
             timeout=UDEV_SETTLE_PROCESS_TIMEOUT_S,
         )
 
+    async def write_binding(
+        self, attachment: Attachment, control: Path, name: str, device: Path
+    ) -> None:
+        try:
+            await finish_io(control.write_text, name)
+        except OSError as exc:
+            if exc.errno not in {errno.ENODEV, errno.ENOENT} or await finish_io(device.exists):
+                raise
+            virtual = (self.inventory.sys_root / "devices/virtual") in attachment.syspath.parents
+            raise DeviceRemovedError(virtual=virtual) from exc
+
     async def rebind_hid(
         self, attachment: Attachment, main_hid: str, driver_name: str, *, repair: bool = False
     ) -> None:
@@ -575,13 +603,13 @@ class LinuxMaskBackend:
                 raise ValueError("Controller now uses a different driver")
             if repair:
                 return
-            await finish_io((driver / "unbind").write_text, main_hid)
+            await self.write_binding(attachment, driver / "unbind", main_hid, hid)
             # A successful sysfs write alone is insufficient. These children
             # must actually disappear before replacement nodes can be published.
             children = await finish_io(lambda: list(hid.glob("hidraw/hidraw*")))
             if children:
                 raise OSError("HID driver did not remove its raw endpoints")
-        await finish_io((driver / "bind").write_text, main_hid)
+        await self.write_binding(attachment, driver / "bind", main_hid, hid)
         await run_host(
             "udevadm",
             "settle",
@@ -608,10 +636,10 @@ class LinuxMaskBackend:
                 raise ValueError("USB input interface now uses a different driver")
             if repair:
                 return
-            await finish_io((driver / "unbind").write_text, name)
+            await self.write_binding(attachment, driver / "unbind", name, interface)
             if await finish_io(lambda: list(interface.glob("input/input*"))):
                 raise OSError("USB input driver did not remove its endpoints")
-        await finish_io((driver / "bind").write_text, name)
+        await self.write_binding(attachment, driver / "bind", name, interface)
         await run_host(
             "udevadm",
             "settle",

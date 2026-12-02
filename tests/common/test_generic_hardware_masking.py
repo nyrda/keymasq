@@ -1,6 +1,8 @@
 """Generic physical HID policy and rollback, independent of controller models."""
 
 import asyncio
+import errno
+import shutil
 from dataclasses import replace
 from pathlib import Path
 from unittest.mock import AsyncMock, Mock
@@ -189,6 +191,47 @@ async def test_rebind_uses_recorded_driver_and_rejects_a_changed_binding(tmp_pat
     with pytest.raises(ValueError, match="different driver"):
         await backend.rebind_hid(attachment, hid.name, driver.name)
     assert not (other / "unbind").exists()
+
+
+def fail_bind(monkeypatch, removed: Path | None = None) -> None:
+    original = Path.write_text
+
+    def write_text(path, data, *args, **kwargs):
+        if path.name == "bind":
+            raise OSError(errno.ENODEV, "No such device")
+        result = original(path, data, *args, **kwargs)
+        if path.name == "unbind" and removed is not None:
+            link = path.parents[2] / "devices" / removed.name
+            link.unlink()
+            shutil.rmtree(removed)
+        return result
+
+    monkeypatch.setattr(Path, "write_text", write_text)
+
+
+@pytest.mark.asyncio
+async def test_virtual_device_removed_by_its_creator_during_rebind_is_classified(
+    tmp_path, monkeypatch
+):
+    inventory, attachment, hid = bluetooth_hid(tmp_path)
+    backend = LinuxMaskBackend(inventory)
+    monkeypatch.setattr(backend_module, "run_host", AsyncMock(return_value=""))
+    fail_bind(monkeypatch, hid)
+    with pytest.raises(backend_module.MaskOperationError, match="virtual device") as failure:
+        await backend.rebind_hid(attachment, hid.name, "hid-generic")
+    assert failure.value.code == "device_removed"
+
+
+@pytest.mark.asyncio
+async def test_failed_bind_of_a_present_device_keeps_the_kernel_error(tmp_path, monkeypatch):
+    inventory, attachment, hid, driver = generic_usb(tmp_path)
+    backend = LinuxMaskBackend(inventory)
+    monkeypatch.setattr(backend_module, "run_host", AsyncMock(return_value=""))
+    fail_bind(monkeypatch)
+    with pytest.raises(OSError) as failure:
+        await backend.rebind_hid(attachment, hid.name, driver.name)
+    assert failure.value.errno == errno.ENODEV
+    assert not hasattr(failure.value, "code")
 
 
 @pytest.mark.asyncio

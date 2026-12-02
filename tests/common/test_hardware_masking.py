@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from keymasq.masking.backend import LinuxMaskBackend, finish_io
+from keymasq.masking.backend import DeviceRemovedError, LinuxMaskBackend, finish_io
 from keymasq.masking.coordinator import (
     ACTIVATION_SECONDS,
     TRIAL_SECONDS,
@@ -361,6 +361,20 @@ async def test_failed_activation_and_recovery_remain_recoverable(tmp_path: Path)
     await supervisor.monitor_once()
     assert supervisor.state["state"] == "restored"
     assert not backend.journal.exists()
+
+
+@pytest.mark.asyncio
+async def test_classified_activation_failure_reaches_the_reservation_state(
+    tmp_path: Path,
+) -> None:
+    backend = FakeBackend(tmp_path)
+    backend.activate = AsyncMock(side_effect=DeviceRemovedError(virtual=True))
+    supervisor = MaskReservation(backend)
+    await begin(supervisor)
+    await supervisor.monitor_once()
+    assert supervisor.state["state"] == "restored"
+    assert supervisor.state["error_code"] == "device_removed"
+    assert "virtual device" in str(supervisor.state["error"])
 
 
 @pytest.mark.asyncio

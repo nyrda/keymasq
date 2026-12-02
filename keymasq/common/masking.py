@@ -88,6 +88,8 @@ def failure_message(mask: dict) -> str:
     if device_in_use(mask):
         app = application_display_name(mask.get("blocking_application"))
         return f"{app} is using this device directly. Close it, then retry."
+    if mask.get("error_code") == "device_removed":
+        return "The device disappeared while masking started. Retry once it is back."
     return (
         "Masking could not be started. Retry, or open device details for more information."
         if error

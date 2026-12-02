@@ -190,6 +190,26 @@ def test_blocked_app_has_readable_error_and_diagnostics_in_details(
     assert calls.pop()[0] == "mask_hardware"
 
 
+def test_removed_device_explains_the_retry_and_keeps_the_detail(dialog):
+    detail = "The device was removed while Keymasq reloaded its driver. Reconnect it and retry."
+    dialog._render(
+        response(
+            {
+                "id": "first",
+                "state": "restored",
+                "enabled": False,
+                "error": detail,
+                "error_code": "device_removed",
+            }
+        )
+    )
+    row = dialog._rows["first"]
+    assert row.error.get_text() == (
+        "The device disappeared while masking started. Retry once it is back."
+    )
+    assert detail in row.technical.get_text()
+
+
 @pytest.mark.parametrize("automatic", [False, True])
 @pytest.mark.parametrize("phase", ["applying", "acquiring", "trial", "masked"])
 def test_confirmation_waits_for_manual_trial(dialog, automatic, phase):

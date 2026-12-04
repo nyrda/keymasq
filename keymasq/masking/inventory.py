@@ -223,7 +223,9 @@ class HardwareInventory:
                 continue
             driver = path / "driver"
             if not driver.is_symlink():
-                raise ValueError(f"HID interface {path.name} has no bound driver")
+                # A driver may decline an interface, as hid-logitech does on a
+                # G29. It then publishes no endpoints and has nothing to rebind.
+                continue
             target = driver.resolve()
             if target.parent != (self.sys_root / "bus/hid/drivers").resolve():
                 raise ValueError("HID driver is outside the HID bus")

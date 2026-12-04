@@ -87,7 +87,11 @@ retain the recovery journal and report an error for retry.
 Permissions alone cannot revoke existing raw handles. The helper first waits for
 the daemon to release this attachment's physical and native readers. It then
 applies access restrictions and unbinds and binds the actual HID drivers
-discovered in sysfs. USB input interfaces without a HID layer, such as those
+discovered in sysfs. A HID interface that no driver has claimed, such as the
+second interface of a Logitech G29 wheel, publishes no endpoints and is left
+as it is. If the bound drivers differ from the recorded ones once the rules
+apply, the takeover stops with an error, because endpoints published in between
+would not be replaced. USB input interfaces without a HID layer, such as those
 managed by `xpad`, use the same handshake, journal, and driver rebind on the USB
 bus. Discovery follows input ancestry rather than a model or driver allowlist.
 The helper does not rebind sibling audio and storage interfaces. USB hubs,

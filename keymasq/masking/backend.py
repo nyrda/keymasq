@@ -456,6 +456,10 @@ class LinuxMaskBackend:
             if attachment.transport == "usb" and not snapshot["bindings"]:
                 attachment = await reconnect(self, attachment, snapshot)
             else:
+                # A driver bound since the snapshot published endpoints before
+                # the rules applied, and no recorded rebind would replace them.
+                if await finish_io(self.inventory.bindings, attachment) != snapshot["bindings"]:
+                    raise ValueError("Input drivers changed during takeover")
                 for hid, driver in cast(dict[str, str], snapshot["bindings"]).items():
                     await self.rebind_binding(attachment, hid, driver)
         await finish_io(self.reject_unrevoked_handles, attachment)

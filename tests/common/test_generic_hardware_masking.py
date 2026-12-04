@@ -54,6 +54,45 @@ def test_unknown_usb_vendor_and_driver_need_no_masking_registration(tmp_path):
     assert not any("devnum" in match for match in matches)
 
 
+def driverless_hid(inventory, attachment) -> Path:
+    hid = attachment.syspath / "3-3:1.1/0003:ABCD:9876.0014"
+    write(hid / "modalias", "hid:b0003g0001v0000ABCDp00009876")
+    (inventory.sys_root / "bus/hid/devices" / hid.name).symlink_to(hid)
+    return hid
+
+
+def test_hid_interface_declined_by_its_driver_is_left_out_of_the_rebind(tmp_path):
+    inventory, attachment, hid, _driver = generic_usb(tmp_path)
+    driverless_hid(inventory, attachment)
+    assert inventory.bindings(attachment) == {hid.name: "hid-example"}
+    (hid / "driver").unlink()
+    with pytest.raises(NoBoundInterfacesError):
+        inventory.bindings(attachment)
+
+
+@pytest.mark.asyncio
+async def test_takeover_aborts_when_a_driver_binds_after_the_snapshot(tmp_path, monkeypatch):
+    inventory, attachment, _hid, driver = generic_usb(tmp_path)
+    late = driverless_hid(inventory, attachment)
+    backend = LinuxMaskBackend(inventory, tmp_path / "run", tmp_path / "rules", tmp_path / "state")
+    backend.prepare_directories()
+    snapshot = {"nodes": {}, "bindings": inventory.bindings(attachment)}
+    monkeypatch.setattr(backend, "snapshot", AsyncMock(return_value=snapshot))
+    monkeypatch.setattr(backend, "reject_unrevoked_handles", lambda *_: None)
+    rebind = AsyncMock()
+    monkeypatch.setattr(backend, "rebind_hid", rebind)
+
+    async def host(*args, **_kwargs):
+        if args[:2] == ("udevadm", "trigger") and not (late / "driver").is_symlink():
+            (late / "driver").symlink_to(driver)
+        return ""
+
+    monkeypatch.setattr(backend_module, "run_host", host)
+    with pytest.raises(ValueError, match="Input drivers changed during takeover"):
+        await backend.activate(attachment)
+    rebind.assert_not_awaited()
+
+
 @pytest.mark.asyncio
 async def test_snapshot_does_not_ignore_binding_errors_with_the_same_message(tmp_path, monkeypatch):
     inventory, attachment, _hid, _driver = generic_usb(tmp_path)

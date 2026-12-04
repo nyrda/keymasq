@@ -15,6 +15,11 @@
   including the bundled **Desktop mouse** gamepad preset. Applying fills only
   unbound and passthrough controls and reuses existing saved analog controls.
 
+### Fixed
+
+- Fixed hardware masking failing on devices whose driver leaves one HID
+  interface unclaimed, such as the Logitech G29 wheel.
+
 ## 0.21.1 - 2026-10-30
 
 ### Added

@@ -32,24 +32,32 @@ async def test_unknown_command_raises_value_error(daemon_testbed):
 
 
 @pytest.mark.parametrize(
-    ("expected_allowed",),
+    ("policy", "uid", "expected_allowed"),
     [
-        (True,),
-        (False,),
+        (SecurityPolicy(), 1000, True),
+        (SecurityPolicy(), 60513, True),
+        (SecurityPolicy(), 0, False),
+        (SecurityPolicy(), 999, False),
+        (SecurityPolicy(), 60514, False),
+        (SecurityPolicy(), 65534, False),
+        (SecurityPolicy(daemon_uid_min=500, daemon_uid_max=2_000_000), 1_500_000, True),
+        (SecurityPolicy(daemon_allowed_uids=[1111]), 1111, True),
+        (SecurityPolicy(daemon_allowed_uids=[1111]), 2222, False),
+        (SecurityPolicy(daemon_allowed_uids=[1_500_000]), 1_500_000, True),
     ],
 )
-def test_validate_peer_behavior(daemon_testbed, expected_allowed: bool):
+def test_validate_peer_behavior(
+    daemon_testbed, policy: SecurityPolicy, uid: int, expected_allowed: bool
+):
     daemon, *_rest = daemon_testbed
-    daemon.security_policy = SecurityPolicy(daemon_allowed_uids=[1111])
+    daemon.security_policy = policy
 
-    peer = SimpleNamespace(uid=1111 if expected_allowed else 2222, pid=1, gid=1)
-    allowed, reason = daemon._validate_peer(peer)
+    allowed, reason = daemon._validate_peer(SimpleNamespace(uid=uid, pid=1, gid=1))
 
+    assert allowed is expected_allowed
     if expected_allowed:
-        assert allowed is True
         assert reason == "peer uid allowed"
     else:
-        assert allowed is False
         assert "not allowed" in reason
 
 

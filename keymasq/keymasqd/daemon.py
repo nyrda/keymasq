@@ -28,8 +28,8 @@ from keymasq.common.security import (
     PeerCredentials,
     SecurityPolicy,
     SecurityPolicyError,
+    daemon_uid_allowed,
     load_security_policy,
-    uid_allowed,
 )
 from keymasq.common.types import JsonObject
 from keymasq.keymasqd import (
@@ -409,7 +409,7 @@ class Daemon:
         if self.security_policy is None:
             return False, "security policy not loaded"
 
-        if not uid_allowed(peer.uid, self.security_policy.daemon_allowed_uids):
+        if not daemon_uid_allowed(peer.uid, self.security_policy):
             return False, f"uid {peer.uid} is not allowed by daemon policy"
 
         return True, "peer uid allowed"

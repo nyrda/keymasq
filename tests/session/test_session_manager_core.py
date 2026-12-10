@@ -1,5 +1,6 @@
 import asyncio
 import json
+import os
 import signal
 import threading
 from types import SimpleNamespace
@@ -612,7 +613,7 @@ async def test_session_client_drops_connection_when_buffer_exceeds_limit(
     monkeypatch.setattr(
         session_server_module,
         "get_peer_credentials",
-        lambda _sock: PeerCredentials(pid=321, uid=1000, gid=1000),
+        lambda _sock: PeerCredentials(pid=321, uid=os.getuid(), gid=os.getgid()),
     )
 
     await manager._handle_session_client(reader, writer)  # type: ignore[arg-type]
@@ -635,7 +636,7 @@ async def test_session_client_cleanup_times_out_hanging_wait_closed(
     monkeypatch.setattr(
         session_server_module,
         "get_peer_credentials",
-        lambda _sock: PeerCredentials(pid=321, uid=1000, gid=1000),
+        lambda _sock: PeerCredentials(pid=321, uid=os.getuid(), gid=os.getgid()),
     )
 
     await asyncio.wait_for(
@@ -669,7 +670,7 @@ async def test_session_client_request_error_keeps_connection_alive(
     monkeypatch.setattr(
         session_server_module,
         "get_peer_credentials",
-        lambda _sock: PeerCredentials(pid=321, uid=1000, gid=1000),
+        lambda _sock: PeerCredentials(pid=321, uid=os.getuid(), gid=os.getgid()),
     )
 
     await manager._handle_session_client(reader, writer)  # type: ignore[arg-type]
@@ -700,21 +701,33 @@ async def test_session_client_rejects_missing_or_denied_peer(
         missing_peer_writer,
     )
 
-    denied_writer = _FakeSessionWriter()
-    manager.security_policy.session_allowed_uids = {1000}
+    other_uid_writer = _FakeSessionWriter()
     monkeypatch.setattr(
         session_server_module,
         "get_peer_credentials",
-        lambda _sock: PeerCredentials(pid=321, uid=2000, gid=2000),
+        lambda _sock: PeerCredentials(pid=321, uid=os.getuid() + 1, gid=os.getgid()),
     )
     await manager._handle_session_client(  # type: ignore[arg-type]
-        make_stream_reader([]),
+        make_stream_reader([b'{"command": "ping"}\n']),
+        other_uid_writer,
+    )
+
+    denied_writer = _FakeSessionWriter()
+    manager.security_policy.session_allowed_uids = [os.getuid() + 1]
+    monkeypatch.setattr(
+        session_server_module,
+        "get_peer_credentials",
+        lambda _sock: PeerCredentials(pid=321, uid=os.getuid(), gid=os.getgid()),
+    )
+    await manager._handle_session_client(  # type: ignore[arg-type]
+        make_stream_reader([b'{"command": "ping"}\n']),
         denied_writer,
     )
 
     assert missing_peer_writer.closed is True
-    assert denied_writer.closed is True
-    assert denied_writer.writes == []
+    for writer in (other_uid_writer, denied_writer):
+        assert writer.closed is True
+        assert writer.writes == []
 
 
 @pytest.mark.asyncio
@@ -736,7 +749,7 @@ async def test_session_client_handles_invalid_json_and_unexpected_request_errors
     monkeypatch.setattr(
         session_server_module,
         "get_peer_credentials",
-        lambda _sock: PeerCredentials(pid=321, uid=1000, gid=1000),
+        lambda _sock: PeerCredentials(pid=321, uid=os.getuid(), gid=os.getgid()),
     )
 
     await manager._handle_session_client(reader, writer)  # type: ignore[arg-type]

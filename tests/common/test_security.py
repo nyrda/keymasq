@@ -191,6 +191,36 @@ def test_uid_allowlist_optional_and_enforced(tmp_path: Path) -> None:
     assert not uid_allowed(2000, policy.daemon_allowed_uids)
 
 
+def test_load_security_policy_daemon_uid_range(tmp_path: Path) -> None:
+    default_policy = load_security_policy(tmp_path / "missing-security.toml")
+    assert (default_policy.daemon_uid_min, default_policy.daemon_uid_max) == (1000, 60513)
+
+    policy_path = tmp_path / "security.toml"
+    policy_path.write_text("daemon_uid_min = 500\ndaemon_uid_max = 2000000\n")
+    policy = load_security_policy(policy_path)
+
+    assert (policy.daemon_uid_min, policy.daemon_uid_max) == (500, 2000000)
+
+
+@pytest.mark.parametrize(
+    ("config_text", "message"),
+    [
+        ("daemon_uid_min = -1\n", "daemon_uid_min"),
+        ("daemon_uid_max = true\n", "daemon_uid_max"),
+        ('daemon_uid_min = "1000"\n', "daemon_uid_min"),
+        ("daemon_uid_min = 5000\ndaemon_uid_max = 4000\n", "must not be greater"),
+    ],
+)
+def test_load_security_policy_rejects_invalid_daemon_uid_range(
+    tmp_path: Path, config_text: str, message: str
+) -> None:
+    policy_path = tmp_path / "security.toml"
+    policy_path.write_text(config_text)
+
+    with pytest.raises(SecurityPolicyError, match=message):
+        load_security_policy(policy_path)
+
+
 @pytest.mark.parametrize(
     ("setting_name", "setting_value"),
     [

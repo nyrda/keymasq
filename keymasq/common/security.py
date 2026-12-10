@@ -8,6 +8,8 @@ from typing import Any, cast
 
 log = logging.getLogger(__name__)
 DEFAULT_MACRO_RECORDING_TIME_LIMIT = 10
+DEFAULT_DAEMON_UID_MIN = 1000
+DEFAULT_DAEMON_UID_MAX = 60513
 _REMOVED_RECORDING_GUARD_KEYS = ("unlock_required", "macro_edit_requires_unlock")
 
 
@@ -22,6 +24,8 @@ class PeerCredentials:
 class SecurityPolicy:
     daemon_allowed_uids: list[int] = field(default_factory=list)
     session_allowed_uids: list[int] = field(default_factory=list)
+    daemon_uid_min: int = DEFAULT_DAEMON_UID_MIN
+    daemon_uid_max: int = DEFAULT_DAEMON_UID_MAX
     macro_exec_timeout_max_ms: int = 30000
     macro_recording_allowed: bool = True
     macro_recording_time_limit: int = DEFAULT_MACRO_RECORDING_TIME_LIMIT
@@ -48,6 +52,14 @@ def _to_int_list(value: Any, setting_name: str) -> list[int]:
         except ValueError as exc:
             raise SecurityPolicyError(f"{setting_name} contains invalid UID {item!r}") from exc
     return out
+
+
+def _to_uid(value: Any, setting_name: str, default: int) -> int:
+    if value is None:
+        return default
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise SecurityPolicyError(f"{setting_name} must be a non-negative integer UID")
+    return value
 
 
 def _to_bool(value: Any, setting_name: str, default: bool) -> bool:
@@ -81,6 +93,14 @@ def load_security_policy(config_path: Path) -> SecurityPolicy:
         raw.get("session_allowed_uids"),
         "session_allowed_uids",
     )
+    policy.daemon_uid_min = _to_uid(
+        raw.get("daemon_uid_min"), "daemon_uid_min", policy.daemon_uid_min
+    )
+    policy.daemon_uid_max = _to_uid(
+        raw.get("daemon_uid_max"), "daemon_uid_max", policy.daemon_uid_max
+    )
+    if policy.daemon_uid_min > policy.daemon_uid_max:
+        raise SecurityPolicyError("daemon_uid_min must not be greater than daemon_uid_max")
 
     macro_cfg = raw.get("macro")
     if isinstance(macro_cfg, dict):
@@ -158,3 +178,9 @@ def uid_allowed(uid: int, allowed_uids: list[int]) -> bool:
     if allowed_uids == []:
         return True
     return uid in set(allowed_uids)
+
+
+def daemon_uid_allowed(uid: int, policy: SecurityPolicy) -> bool:
+    if policy.daemon_allowed_uids:
+        return uid in set(policy.daemon_allowed_uids)
+    return policy.daemon_uid_min <= uid <= policy.daemon_uid_max

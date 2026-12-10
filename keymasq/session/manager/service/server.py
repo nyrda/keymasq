@@ -58,12 +58,18 @@ class SessionServerMixin:
             await self._close_session_writer(writer)
             return
 
-        if not uid_allowed(peer.uid, self.security_policy.session_allowed_uids):
+        if peer.uid != os.getuid():
+            reason = f"uid {peer.uid} does not own this session"
+        elif not uid_allowed(peer.uid, self.security_policy.session_allowed_uids):
+            reason = f"uid {peer.uid} is not allowed by session policy"
+        else:
+            reason = None
+        if reason is not None:
             log.warning(
                 "Denied session client pid=%s uid=%s reason=%s",
                 peer.pid,
                 peer.uid,
-                f"uid {peer.uid} is not allowed by session policy",
+                reason,
             )
             await self._close_session_writer(writer, peer)
             return

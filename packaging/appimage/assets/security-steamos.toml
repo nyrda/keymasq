@@ -1,5 +1,9 @@
 daemon_allowed_uids = []
 session_allowed_uids = []
+# UID range that may own keymasqd while daemon_allowed_uids is empty.
+# Raise daemon_uid_max for directory service users (SSSD, FreeIPA, AD).
+# daemon_uid_min = 1000
+# daemon_uid_max = 60513
 
 [macro]
 exec_timeout_max_ms = 30000

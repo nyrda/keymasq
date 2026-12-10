@@ -17,8 +17,8 @@ the compositor sees Keymasq's output as normal hardware input.
 - GUI and CLI never touch input devices directly. They talk to a per-user
   session broker, which talks to the daemon
 - The daemon accepts only one session connection at a time. Other local users
-  cannot issue commands while a desktop session owns it, and
-  `daemon_allowed_uids` restricts which users may own it at all
+  cannot issue commands while a desktop session owns it. Only regular user
+  accounts may own it at all, never root or system service accounts
 - The session socket is private to its user and lives outside the default
   view of sandboxed apps
 - Root work runs only in short-lived, bounded hardware jobs and the daemon
@@ -78,8 +78,9 @@ The daemon enforces the parts that do not depend on the client:
 Keymasq defends these boundaries:
 
 - **Between local users.** Every connection is identified by `SO_PEERCRED`.
-  `daemon_allowed_uids` and `session_allowed_uids` restrict which UIDs may
-  connect. Each user's session socket sits in a `0700` directory under their
+  The daemon accepts only UIDs in the regular user range (see
+  [Daemon UID range](#daemon-uid-range)). The session accepts only its own UID.
+  Each user's session socket sits in a `0700` directory under their
   `XDG_RUNTIME_DIR`, so other users cannot reach it. The daemon has a single
   owner and rejects every other connection while that owner is connected, so
   no other user can issue commands or observe input through it during a
@@ -96,11 +97,13 @@ Keymasq defends these boundaries:
 
 ### Known limitation: unowned daemon
 
-With the default empty `daemon_allowed_uids`, any local UID can claim the daemon
-while no session owns it. That happens before anyone logs in, during the
-session's reconnect backoff, and after logout. The owner can grab devices and
-observe input on them. On machines shared with other local users, set
-`daemon_allowed_uids` to the desktop users who should own the daemon.
+With the default empty `daemon_allowed_uids`, any regular user account can
+claim the daemon while no session owns it. That happens before anyone logs in,
+during the session's reconnect backoff, and after logout. The owner can grab
+devices and observe input on them. Root and system service accounts cannot
+claim it (see [Daemon UID range](#daemon-uid-range)). On machines shared with
+other local users, set `daemon_allowed_uids` to the desktop users who should
+own the daemon.
 
 Recording slots and saved macros, including their command steps, are shared
 by every UID that can own the daemon. See
@@ -146,14 +149,42 @@ This means there is always a single linear path from GUI to hardware. No paralle
 1. GUI/CLI → `keymasq-session` over the per-user session socket
 2. `keymasq-session` → `keymasqd` over the daemon socket
 
-Both layers check peer credentials against their UID allowlist, and the daemon
-enforces its single owner. Daemon-side checks remain the final authority.
+Both layers check peer credentials, and the daemon enforces its single owner.
+Daemon-side checks remain the final authority.
 
 ## Peer identity and ACL
 
 On each accepted Unix socket connection, Keymasq reads `SO_PEERCRED` (`pid`, `uid`, `gid`).
 
-Optional UID allowlists can restrict which local users may connect to the session and daemon sockets.
+`keymasq-session` accepts only clients running as its own UID. The optional
+`session_allowed_uids` allowlist applies on top of that.
+
+### Daemon UID range
+
+While `daemon_allowed_uids` is empty, `keymasqd` rejects every connection
+whose UID falls outside `daemon_uid_min` and `daemon_uid_max`, both inclusive:
+
+| Setting          | Default | Covers                                   |
+|------------------|---------|------------------------------------------|
+| `daemon_uid_min` | `1000`  | Excludes root and system accounts        |
+| `daemon_uid_max` | `60513` | Includes regular and systemd-homed users |
+
+The default range keeps out root (`0`), system service accounts (`1`–`999`),
+systemd `DynamicUser=` services (`61184`–`65519`), `nobody` (`65534`), and
+user namespace container UIDs (`524288` and above). A compromised service
+account therefore cannot claim the daemon while no session owns it.
+
+Keymasq does not read `/etc/login.defs`. Its `UID_MIN` and `UID_MAX` differ
+between distributions and do not cover systemd-homed users.
+
+Users from a directory service such as SSSD, FreeIPA, or Active Directory often
+have UIDs above `60513`. Raise `daemon_uid_max` for them, or list them in
+`daemon_allowed_uids`:
+
+    daemon_uid_max = 2000000000
+
+A non-empty `daemon_allowed_uids` replaces the range. The daemon then accepts
+exactly the listed UIDs, whether or not they fall inside the range.
 
 ## Daemon single-owner model
 

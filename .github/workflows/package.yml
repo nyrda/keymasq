@@ -28,7 +28,6 @@ on:
       - "scripts/build-packages.sh"
       - "scripts/build-source-tarball.sh"
       - "scripts/rpm-*.sh"
-      - "scripts/publish-repos.sh"
       - "systemd/**"
       - "sysusers.d/**"
       - "tests/**"
@@ -559,6 +558,7 @@ jobs:
       - build-rpm-opensuse
     if: needs.version-metadata.outputs.is_stable_release == 'true' && github.actor != 'nektos/act'
     runs-on: ubuntu-24.04
+    environment: release
     timeout-minutes: 10
     permissions:
       contents: read
@@ -908,12 +908,10 @@ jobs:
 
   publish-repos:
     needs:
-      - version-metadata
-      - build-source-tarball
-      - build-appimage
       - release
     if: needs.release.result == 'success' && vars.ENABLE_REPO_PUBLISH == 'true'
     runs-on: ubuntu-24.04
+    environment: release
     timeout-minutes: 120
     permissions: {}
     steps:
@@ -926,10 +924,21 @@ jobs:
           run_id=$(gh api --method POST "repos/$repo/actions/workflows/publish.yml/dispatches" \
             -H 'X-GitHub-Api-Version: 2026-03-10' -f ref=master \
             -f 'inputs[project]=keymasq' -f "inputs[tag]=$GITHUB_REF_NAME" --jq .workflow_run_id)
-          [[ $run_id =~ ^[0-9]+$ ]]
+          if [[ ! $run_id =~ ^[0-9]+$ ]]; then
+            echo "::error::The publisher returned no run ID."
+            exit 1
+          fi
           echo "https://github.com/$repo/actions/runs/$run_id"
+          failures=0
           for _ in {1..450}; do
-            result=$(gh api "repos/$repo/actions/runs/$run_id" --jq '.conclusion // "pending"')
+            if result=$(gh api "repos/$repo/actions/runs/$run_id" --jq '.conclusion // "pending"'); then
+              failures=0
+            elif (( ++failures < 5 )); then
+              result=pending
+            else
+              echo "::error::Could not read the publisher run five times in a row. Check the linked run and retry this job."
+              exit 1
+            fi
             case $result in
               success) exit 0 ;;
               pending) sleep 15 ;;
@@ -946,6 +955,7 @@ jobs:
       - release
     if: needs.release.result == 'success' && vars.ENABLE_COPR_PUBLISH == 'true'
     runs-on: ubuntu-24.04
+    environment: release
     timeout-minutes: 20
     permissions:
       contents: read
@@ -1003,6 +1013,7 @@ jobs:
       - test-pacman-arch
     if: needs.release.result == 'success' && needs.publish-repos.result == 'success' && vars.ENABLE_AUR_PUBLISH == 'true'
     runs-on: ubuntu-24.04
+    environment: release
     timeout-minutes: 10
     permissions:
       contents: read

@@ -651,7 +651,7 @@ variant.
 
 The workflow signs release RPMs after the Fedora and openSUSE build jobs
 complete. GitHub Actions imports the armored private key from the
-`RPM_SIGNING_KEY_PRIVATE_ASC` repository secret, signs the generated `.rpm`
+`RPM_SIGNING_KEY_PRIVATE_ASC` secret, signs the generated `.rpm`
 files with `rpmsign`, verifies the resulting signatures, and publishes the
 matching armored public key as `rpm-signing-key.asc` alongside the release
 artifacts. The intended mirror location for the public key is:
@@ -771,6 +771,12 @@ workflow. The package workflow does the following:
    dispatches
 10. Publishes the package repositories, COPR, and AUR after a stable release,
     when the matching `ENABLE_*_PUBLISH` repository variable is `true`
+
+The signing and publishing jobs run in the `release` GitHub environment.
+Restrict that environment to `v*` tags and store `RPM_SIGNING_KEY_PRIVATE_ASC`,
+`REPO_DISPATCH_TOKEN`, `COPR_CONFIG` and `AUR_SSH_PRIVATE_KEY` there, not as
+repository secrets. A workflow on a branch or pull request then cannot read
+them.
 
 A stable release publishes:
 

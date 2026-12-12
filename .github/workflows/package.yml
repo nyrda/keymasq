@@ -914,52 +914,30 @@ jobs:
       - release
     if: needs.release.result == 'success' && vars.ENABLE_REPO_PUBLISH == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    concurrency:
-      group: publish-repos
-
+    timeout-minutes: 120
+    permissions: {}
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.version-metadata.outputs.checkout_sha }}
-          persist-credentials: false
-
-      - name: Install repo tools
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gnupg dpkg-dev apt-utils createrepo-c python3
-
-      - name: Download Debian package
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: debian-package
-          path: dist/
-
-      - name: Download signed RPM packages
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: rpm-signed-packages
-          path: dist/
-
-      - name: Download AppImage artifact
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: appimage-package
-          path: dist/
-
-      - name: Download source tarball
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: source-tarball
-          path: dist/
-
-      - name: Publish to repository server
+      - name: Publish packages and wait for the signed repository
         env:
-          RPM_SIGNING_KEY_PRIVATE_ASC: ${{ secrets.RPM_SIGNING_KEY_PRIVATE_ASC }}
-          REPO_UPLOAD_URL: ${{ secrets.REPO_UPLOAD_URL }}
-          REPO_UPLOAD_TOKEN: ${{ secrets.REPO_UPLOAD_TOKEN }}
-        run: bash scripts/publish-repos.sh
+          GH_TOKEN: ${{ secrets.REPO_DISPATCH_TOKEN }}
+        run: |
+          set -euo pipefail
+          repo=nyrda/keymasq-repo
+          run_id=$(gh api --method POST "repos/$repo/actions/workflows/publish.yml/dispatches" \
+            -H 'X-GitHub-Api-Version: 2026-03-10' -f ref=master \
+            -f 'inputs[project]=keymasq' -f "inputs[tag]=$GITHUB_REF_NAME" --jq .workflow_run_id)
+          [[ $run_id =~ ^[0-9]+$ ]]
+          echo "https://github.com/$repo/actions/runs/$run_id"
+          for _ in {1..450}; do
+            result=$(gh api "repos/$repo/actions/runs/$run_id" --jq '.conclusion // "pending"')
+            case $result in
+              success) exit 0 ;;
+              pending) sleep 15 ;;
+              *) echo "::error::Publisher ended with $result. Retry this job after checking the run."; exit 1 ;;
+            esac
+          done
+          echo "::error::Publisher wait timed out. Check the linked run and retry this job."
+          exit 1
 
   publish-copr:
     needs:

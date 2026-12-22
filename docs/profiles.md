@@ -311,7 +311,8 @@ profile has a `title` rule.
 When set, `keymasq-session` asks `keymasqd` to play the macro after the global
 active profile set changes. They fire once when a profile enters or leaves the
 active set, not on unchanged reevaluations, device reconnects, or mapping-only
-refreshes.
+refreshes. See [Run a command when an app gets focus](#run-a-command-when-an-app-gets-focus)
+for an example and the start order.
 
 ## Common patterns
 
@@ -343,6 +344,45 @@ normal behavior by mapping that button to its own original input:
 action = "mouse"
 target = "btn_extra"
 ```
+
+### Run a command when an app gets focus
+
+A profile can play one macro when it becomes active and another when it stops
+being active. With window rules, this runs a command when an app gains or loses
+focus, for example to switch lighting or DPI:
+
+1. In **Macro Manager**, create a macro that contains only a **Run Command**
+   action. Create a second one for the command to run when the app loses focus.
+2. Select the profile for the app, or create one with
+   [window rules](#window-rules). It does not need any mappings.
+3. Open the profile settings and choose the macros under **Activation Macro**
+   and **Deactivation Macro**.
+
+When you switch directly between two apps that both have such a profile,
+Keymasq starts the deactivation macro first and the activation macro at least
+100 ms later. The same gap applies between separate switches. A macro that does
+not closely follow another one starts immediately, and your mappings never wait
+for these macros.
+
+The activation macro does not wait for the deactivation macro to finish, so slow
+commands can overlap. If they must not, let them share a lock:
+
+```sh
+flock "$XDG_RUNTIME_DIR/rgb.lock" openrgb --profile Default   # deactivation
+flock "$XDG_RUNTIME_DIR/rgb.lock" openrgb --profile Game      # activation
+```
+
+The gap gives the first command time to take the lock. Limits to keep in mind:
+
+- The order and the gap cover when macros start, not when a command inside them
+  runs. Put the command first in the macro. On a heavily loaded system a shell
+  can take longer than the gap to start.
+- `flock` does not serve waiting commands in order. If switches come faster than
+  the commands finish and several are waiting, the last one to run may not
+  belong to the app you ended on.
+- If you switch back before a queued macro has started, Keymasq skips it along
+  with the macro for the opposite change. Stopping all macros also drops queued
+  ones.
 
 ## GUI behavior
 

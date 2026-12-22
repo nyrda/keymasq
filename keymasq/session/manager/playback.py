@@ -195,6 +195,7 @@ class PlaybackRequests:
 
     def cancel_pending(self) -> None:
         """Stop queued work when the global macro stop or runtime reset fires."""
+        self.manager.lifecycle_macros.clear_queue()
         for job in list(self.requests.values()):
             if job.result["state"] in TERMINAL_STATES:
                 continue

@@ -7,7 +7,6 @@ import pytest
 import keymasq.session.manager.constants as manager_constants
 import keymasq.session.manager.payload.combo as combo_payload
 import keymasq.session.manager.profile.application as profile_application
-import keymasq.session.manager.profile.lifecycle as profile_lifecycle
 from keymasq.common.ipc import CommandType, Response
 from keymasq.common.model.actions import MappingAction
 from keymasq.common.model.core import ActionType
@@ -596,78 +595,3 @@ async def test_reevaluate_profiles_releases_removed_hardware_without_resolved_ca
     assert hardware_id not in manager.profile_state.grab_waiting_devices
     assert hardware_id not in manager.profile_state.last_sent_grab_signatures
     assert hardware_id not in manager.profile_state.last_sent_mapping_signatures
-
-
-@pytest.mark.asyncio
-async def test_reevaluate_profiles_plays_lifecycle_macros_once_per_transition(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    manager = SessionManager()
-    desktop = ProfileConfig(
-        name="Desktop",
-        enabled=True,
-        is_permanent=True,
-        activation_macro_name="desktop_enter",
-        deactivation_macro_name="desktop_leave",
-    )
-    gaming = ProfileConfig(
-        name="Gaming",
-        enabled=True,
-        activation_macro_name="gaming_enter",
-        deactivation_macro_name="gaming_leave",
-    )
-    profiles_by_name = {
-        desktop.name: SimpleNamespace(config=desktop),
-        gaming.name: SimpleNamespace(config=gaming),
-    }
-    resolved_profiles = [
-        ResolvedProfiles(active_profiles=[desktop], devices={}, combos=[]),
-        ResolvedProfiles(active_profiles=[desktop], devices={}, combos=[]),
-        ResolvedProfiles(active_profiles=[gaming], devices={}, combos=[]),
-        ResolvedProfiles(active_profiles=[], devices={}, combos=[]),
-    ]
-
-    manager.hardware.list_hardware_ids = lambda: []  # type: ignore[assignment]
-    manager.profiles.get_profile = lambda name: profiles_by_name.get(name)  # type: ignore[assignment]
-    manager.profiles.resolve_active_profiles = Mock(  # type: ignore[assignment]
-        side_effect=resolved_profiles
-    )
-    manager.client.send_command = AsyncMock(return_value=Response(status="ok", data={}))
-    monkeypatch.setattr(profile_application, "update_combos", AsyncMock())
-
-    for _ in resolved_profiles:
-        await coordinator.reevaluate_profiles(manager)
-
-    sent = manager.client.send_command.await_args_list
-    assert [call.args[0].command for call in sent] == [
-        CommandType.MACRO_PLAY_BY_NAME,
-        CommandType.MACRO_PLAY_BY_NAME,
-        CommandType.MACRO_PLAY_BY_NAME,
-        CommandType.MACRO_PLAY_BY_NAME,
-    ]
-    assert [call.args[0].data["name"] for call in sent] == [
-        "desktop_enter",
-        "desktop_leave",
-        "gaming_enter",
-        "gaming_leave",
-    ]
-    assert all(call.args[0].data["allow_profile_actions"] is False for call in sent)
-
-
-@pytest.mark.asyncio
-async def test_profile_lifecycle_macro_logs_unexpected_failure(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    manager = SessionManager()
-    manager.client.send_command = AsyncMock(side_effect=RuntimeError("macro bug"))
-
-    with caplog.at_level("ERROR", logger="keymasq-session"):
-        await profile_lifecycle.play_profile_lifecycle_macro(
-            manager,
-            "desktop_enter",
-            profile_name="Desktop",
-            transition="activation",
-        )
-
-    assert "Unexpected failure playing activation macro 'desktop_enter'" in caplog.text
-    assert "macro bug" in caplog.text

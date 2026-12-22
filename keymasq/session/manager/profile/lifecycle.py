@@ -1,4 +1,4 @@
-"""Temporary activation tracking, lifecycle macros, and activation notifications."""
+"""Temporary activation tracking and activation notifications."""
 
 import asyncio
 import logging
@@ -6,7 +6,6 @@ from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING
 
 from keymasq.common.ipc import Command, CommandType
-from keymasq.common.model.profiles import ProfileConfig
 from keymasq.session.profile.types import ResolvedDeviceProfile
 
 from ..common import JsonObject
@@ -126,85 +125,6 @@ def runtime_profile_names(manager: "SessionManager") -> list[str]:
             key=lambda item: item.sequence,
         )
     ]
-
-
-async def play_profile_lifecycle_macros(
-    manager: "SessionManager",
-    old_active_profile_names: list[str],
-    new_active_profiles: list[ProfileConfig],
-) -> None:
-    """Dispatch exactly one macro for each profile activation transition."""
-    old_names = set(old_active_profile_names)
-    new_names = {profile.name for profile in new_active_profiles}
-
-    deactivated_names = [name for name in old_active_profile_names if name not in new_names]
-    activated_profiles = [
-        profile for profile in new_active_profiles if profile.name not in old_names
-    ]
-
-    for profile_name in deactivated_names:
-        profile_info = manager.profiles.get_profile(profile_name)
-        if profile_info is None:
-            continue
-        await play_profile_lifecycle_macro(
-            manager,
-            profile_info.config.deactivation_macro_name,
-            profile_name=profile_name,
-            transition="deactivation",
-        )
-
-    for profile in activated_profiles:
-        await play_profile_lifecycle_macro(
-            manager,
-            profile.activation_macro_name,
-            profile_name=profile.name,
-            transition="activation",
-        )
-
-
-async def play_profile_lifecycle_macro(
-    manager: "SessionManager",
-    macro_name: str | None,
-    *,
-    profile_name: str,
-    transition: str,
-) -> None:
-    """Play one transition macro while containing daemon communication failures."""
-    if not macro_name:
-        return
-    try:
-        result = await manager.client.send_command(
-            Command(
-                command=CommandType.MACRO_PLAY_BY_NAME,
-                data={"name": macro_name, "allow_profile_actions": False},
-            )
-        )
-    except OSError as exc:
-        log.warning(
-            "Failed to play %s macro '%s' for profile '%s': %s",
-            transition,
-            macro_name,
-            profile_name,
-            exc,
-        )
-        return
-    except Exception:
-        log.exception(
-            "Unexpected failure playing %s macro '%s' for profile '%s'",
-            transition,
-            macro_name,
-            profile_name,
-        )
-        return
-
-    if result.status != "ok":
-        log.warning(
-            "Failed to play %s macro '%s' for profile '%s': %s",
-            transition,
-            macro_name,
-            profile_name,
-            result.error or result.data or "playback failed",
-        )
 
 
 def maybe_notify_profile_activation(

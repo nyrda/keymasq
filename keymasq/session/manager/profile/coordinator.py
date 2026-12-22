@@ -138,7 +138,6 @@ async def _reevaluate_profiles(
         clear_hardware_state=runtime_state.clear_hardware_runtime_state,
         refresh_device_status=runtime_status.refresh_device_runtime_status,
         build_active_payload=runtime_status.build_active_profiles_payload,
-        play_lifecycle_macros=lifecycle.play_profile_lifecycle_macros,
     )
     await resolution.reconcile_resolved_profiles(
         manager,

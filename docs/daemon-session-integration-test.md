@@ -45,6 +45,8 @@ that the core runtime classes still work together:
 - profile toggle, priority override, passthrough override, and held-output profile change
 - superkey press/release Exec commands across mapping replacement and deferred ungrab,
   plus pattern hold completion after profile deactivation
+- profile activation and deactivation macros whose commands share a `flock`: over
+  repeated switches, the deactivation command takes the lock first
 - temporary profile activations across direct mappings, temporary toggles, superkeys, overload
   superkeys, combos, and combo-bound overload superkeys
 - standard and `BTN_TASK` mouse buttons, relative movement, wheel, and mouse combo output

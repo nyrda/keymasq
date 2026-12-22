@@ -168,6 +168,7 @@ async def test_disconnect_drops_queued_macros_and_reconnect_activates_again(
     await harness.switch("game")
 
     await harness.manager._handle_keymasqd_disconnect()
+    assert asyncio.all_tasks() == {asyncio.current_task()}
     harness.acknowledge.set()
     await harness.switch("browser")
     harness.manager.connected = True
@@ -193,7 +194,7 @@ async def test_stopping_all_macros_drops_queued_starts(harness: Harness) -> None
 
 
 @pytest.mark.asyncio
-async def test_session_stop_drops_queued_macros(harness: Harness) -> None:
+async def test_session_stop_drops_queued_macros_and_ignores_late_switches(harness: Harness) -> None:
     manager = harness.manager
     manager.running = True
     manager.client.disconnect = AsyncMock()
@@ -204,6 +205,7 @@ async def test_session_stop_drops_queued_macros(harness: Harness) -> None:
     await harness.switch("game")
 
     await manager.stop()
+    await harness.switch("browser")
 
     assert harness.started == ["desktop_enter"]
     assert asyncio.all_tasks() == {asyncio.current_task()}

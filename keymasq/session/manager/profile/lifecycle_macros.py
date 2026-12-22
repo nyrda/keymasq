@@ -39,10 +39,11 @@ class LifecycleMacros:
         self._queue: deque[LifecycleMacro] = deque()
         self._task: asyncio.Task[None] | None = None
         self._next_start = 0.0
+        self._stopped = False
 
     def update(self, active_profiles: list[ProfileConfig]) -> None:
         """Queue macros for the transitions since the last completed switch."""
-        if not self.manager.connected:
+        if self._stopped or not self.manager.connected:
             return
         # Superseded switches never get here, so comparing against
         # profile_state.active_profile_names would lose their transitions.
@@ -64,19 +65,19 @@ class LifecycleMacros:
     def clear_queue(self) -> None:
         self._queue.clear()
 
-    def reset(self) -> None:
+    async def reset(self) -> None:
         """Forget daemon-owned state so a reconnect activates profiles again."""
         self._queue.clear()
         self._active_names = []
-        if self._task is not None:
-            self._task.cancel()
-            self._task = None
+        task, self._task = self._task, None
+        if task is not None:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
 
     async def stop(self) -> None:
-        task = self._task
-        self.reset()
-        if task is not None:
-            await asyncio.gather(task, return_exceptions=True)
+        """Drop queued macros and ignore switches that finish during shutdown."""
+        self._stopped = True
+        await self.reset()
 
     def _enqueue(
         self,
@@ -104,6 +105,7 @@ class LifecycleMacros:
             finally:
                 # The daemon starts a macro before acknowledging it, so counting
                 # from the acknowledgement keeps the gap between actual starts.
+                # A cancelled request may have started one too.
                 self._next_start = loop.time() + LIFECYCLE_MACRO_GAP_S
 
     async def _play(self, macro: LifecycleMacro) -> None:

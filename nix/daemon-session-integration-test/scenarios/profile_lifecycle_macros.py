@@ -1,11 +1,13 @@
 import shlex
 import shutil
+from itertools import pairwise
 from pathlib import Path
 
 from support import ScenarioContext
 
 PROFILES = {"a": "Integration Lifecycle A", "b": "Integration Lifecycle B"}
 SWITCHES = 6
+MIN_COMMAND_GAP_MS = 50
 
 
 def _macro_name(key: str, transition: str) -> str:
@@ -30,25 +32,34 @@ def run(ctx: ScenarioContext) -> None:
         key: ctx.config_dir / "profiles" / f"integration-lifecycle-{key}.toml" for key in PROFILES
     }
     flock = shutil.which("flock")
-    if flock is None:
-        raise AssertionError("flock is unavailable")
+    date = shutil.which("date")
+    if flock is None or date is None:
+        raise AssertionError("flock or date is unavailable")
     macros = [(key, transition) for key in PROFILES for transition in ("enter", "leave")]
 
-    def switch(active: str | None) -> None:
+    def reload_with(active: str | None) -> None:
         _write_profiles(paths, active)
         ctx.request({"command": "reload"})
 
     def expect_log(expected: list[str]) -> None:
-        def lines() -> list[str]:
-            return log.read_text().splitlines() if log.exists() else []
+        def entries() -> list[list[str]]:
+            return [line.split() for line in log.read_text().splitlines()] if log.exists() else []
 
-        ctx.wait_until(f"{len(expected)} lifecycle commands", lambda: len(lines()) >= len(expected))
-        if lines() != expected:
-            raise AssertionError(f"lifecycle commands took the lock as {lines()}, not {expected}")
+        ctx.wait_until(
+            f"{len(expected)} lifecycle commands", lambda: len(entries()) >= len(expected)
+        )
+        names = [name for name, _started_ms in entries()]
+        if names != expected:
+            raise AssertionError(f"lifecycle commands took the lock as {names}, not {expected}")
+        started_ms = [int(started) for _name, started in entries()]
+        gaps = [after - before for before, after in pairwise(started_ms)]
+        if gaps and min(gaps) < MIN_COMMAND_GAP_MS:
+            raise AssertionError(f"lifecycle commands started too close together: {gaps} ms")
 
     try:
         for key, transition in macros:
-            append = f"echo {key}-{transition} >> {shlex.quote(str(log))}"
+            append = f"echo {key}-{transition} $1 >> {shlex.quote(str(log))}"
+            command = shlex.join([flock, str(lock), "sh", "-c", append, "sh"])
             ctx.create_macro_named(
                 _macro_name(key, transition),
                 [
@@ -59,20 +70,24 @@ def run(ctx: ScenarioContext) -> None:
                         "value": 0,
                         "t_us": 0,
                         "macro_action": "exec_async",
-                        "command": shlex.join([flock, str(lock), "sh", "-c", append]),
+                        "command": f"{command} $({date} +%s%3N)",
                     }
                 ],
             )
-        switch("a")
+        reload_with("a")
         expected = ["a-enter"]
         expect_log(expected)
         for index in range(SWITCHES):
             old, new = ("a", "b") if index % 2 == 0 else ("b", "a")
-            switch(new)
+            if index < SWITCHES // 2:
+                reload_with(new)
+            else:
+                for request, key in (("disable_profile", old), ("enable_profile", new)):
+                    ctx.request({"command": request, "profile_name": PROFILES[key]})
             expected += [f"{old}-leave", f"{new}-enter"]
             expect_log(expected)
     finally:
-        switch(None)
+        reload_with(None)
         for path in paths.values():
             path.unlink(missing_ok=True)
         ctx.request({"command": "reload"})

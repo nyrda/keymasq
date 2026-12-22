@@ -96,7 +96,7 @@ class DaemonConnectionMixin:
         await events.cancel_event_tasks(self)
         await runtime_state.cancel_all_grab_retries(self)
         self.connected = False
-        self.lifecycle_macros.reset()
+        await self.lifecycle_macros.reset()
         self.profile_state.grabbed_devices.clear()
         self.profile_state.grabbed_interfaces.clear()
         self.profile_state.grab_waiting_devices.clear()

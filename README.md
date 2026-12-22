@@ -228,7 +228,8 @@ profile format and merge rules.
 - **Local macro recording.** Recording runs only when you start it, shows a
   desktop notification, and stops at a time limit, 10 minutes by default.
   Recordings stay on your computer under `/var/lib/keymasq/`. To turn recording
-  off, set `macro_recording_allowed = false` in `/etc/keymasq/security.toml`.
+  off, set `macro_recording_allowed = false` under `[recording_guard]` in
+  `/etc/keymasq/security.toml`, then restart both services.
 
 There are two limits to know about:
 

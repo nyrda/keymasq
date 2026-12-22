@@ -81,25 +81,6 @@ Desktop actions such as switching workspaces or tiling windows vary
 by desktop. See the [support matrix](docs/wayland.md) for details
 and [GNOME setup](docs/gnome.md) for the extension.
 
-## Before you install
-
-- **The background service does not run as root.** `keymasqd` reads your input
-  devices as its own `keymasq` system user, without any Linux capabilities.
-  Root is used to install Keymasq and for short jobs that set up hardware
-  access.
-- **No telemetry.** Keymasq sends no usage data. Installed from a package, it
-  makes no internet connections of its own. The installed AppImage looks for a
-  new release on `repo.keymasq.tools` when you open the GUI, normally once a
-  day. You can turn that off under **Install & Updates**.
-- **Recordings stay on your computer.** Macro recording runs only after you
-  start it, shows a desktop notification, and stores its data under
-  `/var/lib/keymasq/`.
-- **Easy to undo.** If a mapping goes wrong, run
-  `sudo systemctl stop keymasqd`. This releases every device, removes any
-  masking, and your input behaves as it did before. If a macro or key gets
-  stuck, tap `Ctrl+Alt+Esc` on a keyboard that Keymasq is remapping. See
-  [how to uninstall](docs/install.md#uninstall).
-
 ## Quick start
 
 Install the package for your distro, then
@@ -202,10 +183,15 @@ the AppImage installer.
 
 `keymasqd` handles the hardware and runs as the `keymasq` system user, not as
 root. `keymasq-session` runs as your normal user and handles your profiles and
-window tracking. Keymasq only remaps input while both services are active, so if you
-stop either one, your devices behave as they did before. The GUI is for setup
-and the CLI is for scripts, and neither has to stay open for your mappings to
-work.
+window tracking. The GUI is for setup and the CLI is for scripts, and neither
+has to stay open for your mappings to work.
+
+Keymasq only remaps input while both services are active, so if you stop either
+one, your devices behave as they did before. If a mapping goes wrong, stop
+`keymasqd` (`sudo systemctl stop keymasqd` on systemd systems) to release every
+device and remove any hardware masking. To cancel a stuck macro or held key, tap
+`Ctrl+Alt+Esc` on a keyboard that Keymasq is remapping. See also
+[how to uninstall](docs/install.md#uninstall).
 
 ## Configuration
 
@@ -227,21 +213,32 @@ profile format and merge rules.
 
 ## Security
 
-Only `keymasq-session` talks to the daemon. The GUI and CLI talk to
-that session broker and never open kernel input devices themselves.
+- **No root daemon.** `keymasqd` runs as a dedicated `keymasq` system user, not
+  as root, and has no Linux capabilities. Root is used only to install Keymasq
+  and for short, bounded jobs that set up hardware access.
+- **Isolated input access.** The GUI and CLI never open input devices. They talk
+  to `keymasq-session`, which runs as your user and is the only part that talks
+  to `keymasqd`. The daemon accepts one session at a time, so other local users
+  cannot use it while yours is connected. Sandboxed apps cannot reach Keymasq by
+  default.
+- **No telemetry.** Keymasq sends no usage data. Installed from a package, it
+  makes no internet connections of its own. The installed AppImage checks
+  `repo.keymasq.tools` for updates when you open the GUI, normally once a day.
+  You can turn that off under **Install & Updates**.
+- **Local macro recording.** Recording runs only when you start it, shows a
+  desktop notification, and stops at a time limit, 10 minutes by default.
+  Recordings stay on your computer under `/var/lib/keymasq/`. To turn recording
+  off, set `macro_recording_allowed = false` in `/etc/keymasq/security.toml`.
 
-While your session is connected to the daemon, other local users cannot use
-Keymasq to read or change your input. Sandboxed apps cannot reach Keymasq by
-default. On a shared computer, set `daemon_allowed_uids` in
-`/etc/keymasq/security.toml`, because otherwise any regular user can claim the
-daemon while nobody else is using it.
+There are two limits to know about:
 
-Keymasq cannot protect your input from other programs you run as your own user,
-because those can already change your Keymasq configuration. The daemon enforces
-a time limit on macro recording, and administrators can turn the recorder off in
-`/etc/keymasq/security.toml`.
+- Keymasq cannot protect your input from unsandboxed programs that run as your
+  own user, because those can already change your Keymasq configuration.
+- On a shared computer, set `daemon_allowed_uids` in
+  `/etc/keymasq/security.toml`. Otherwise any regular user can claim the daemon
+  while nobody else is using it.
 
-See [docs/security.md](docs/security.md) for details.
+See [docs/security.md](docs/security.md) for the full security model.
 
 ## Documentation
 

@@ -5,7 +5,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
-from keymasq.common.model.profiles import ProfileConfig, RolloverGroup
+from keymasq.common.model.profiles import RolloverGroup
 from keymasq.session.profile.types import (
     ResolvedCombo,
     ResolvedDeviceProfile,
@@ -63,15 +63,6 @@ class RolloverGroupApplier(Protocol):
     ) -> None: ...
 
 
-class LifecycleMacroDispatcher(Protocol):
-    async def __call__(
-        self,
-        manager: "SessionManager",
-        old_active_profile_names: list[str],
-        new_active_profiles: list[ProfileConfig],
-    ) -> None: ...
-
-
 @dataclass(frozen=True, slots=True)
 class ProfileResolutionOperations:
     """Explicit side effects used by the resolution orchestration pass."""
@@ -83,7 +74,6 @@ class ProfileResolutionOperations:
     clear_hardware_state: Callable[["SessionManager", str], None]
     refresh_device_status: Callable[["SessionManager"], Awaitable[None]]
     build_active_payload: Callable[["SessionManager"], JsonObject]
-    play_lifecycle_macros: LifecycleMacroDispatcher
 
 
 async def reconcile_resolved_profiles(
@@ -102,7 +92,6 @@ async def reconcile_resolved_profiles(
         runtime_profile_names=runtime_profile_names(manager),
     )
     raise_if_stale_profile_apply(manager, generation)
-    old_active_profile_names = list(manager.profile_state.active_profile_names)
     manager.profile_state.active_profile_names = [
         profile.name for profile in resolved.active_profiles
     ]
@@ -171,8 +160,4 @@ async def reconcile_resolved_profiles(
             **operations.build_active_payload(manager),
         }
     )
-    await operations.play_lifecycle_macros(
-        manager,
-        old_active_profile_names,
-        resolved.active_profiles,
-    )
+    manager.lifecycle_macros.update(resolved.active_profiles)

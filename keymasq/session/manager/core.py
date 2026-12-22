@@ -39,6 +39,7 @@ from . import compositor, events, recording_device_selection
 from .common import JsonObject
 from .playback import PlaybackRequests
 from .profile import application, coordinator, runtime_state
+from .profile.lifecycle_macros import LifecycleMacros
 from .service.connection import DaemonConnectionMixin
 from .service.server import SessionServerMixin
 from .service.watcher import ConfigWatcherMixin
@@ -127,6 +128,7 @@ class SessionManager(SessionServerMixin, ConfigWatcherMixin, DaemonConnectionMix
             asyncio.Task[None],
         ] = {}
         self.playback_requests = PlaybackRequests(self)
+        self.lifecycle_macros = LifecycleMacros(self)
         self.capture_state = CaptureRuntimeState()
 
         self.exec_state = ExecRuntimeState()
@@ -227,6 +229,8 @@ class SessionManager(SessionServerMixin, ConfigWatcherMixin, DaemonConnectionMix
             with contextlib.suppress(*_TASK_SHUTDOWN_ERRORS):
                 await topology_task
             self.profile_state.topology_refresh_task = None
+
+        await self.lifecycle_macros.stop()
 
         save_task = self.recording_state.settings_save_task
         if save_task:

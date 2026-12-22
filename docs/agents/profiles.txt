@@ -60,6 +60,21 @@ Compositor-specific fields:
   `steam-osk` in Gamescope sessions). Hyprland (Lua config) and Gamescope only.
   While a layer has focus, class, title, and tags are empty.
 
+## Activation and deactivation macros
+
+```toml
+[profile]
+activation_macro = "game_enter"
+deactivation_macro = "game_leave"
+```
+
+Optional saved macro names, played once when the profile enters or leaves the
+active set. With window rules this runs a macro or command (`exec_async` macro
+event, see agents/macros.txt) when an app gains or loses focus. Starts follow
+switch order, deactivation before activation, at least 100 ms apart. Activation
+does not wait for the deactivation macro to finish, so commands that must not
+overlap need their own lock, such as `flock`. Put the command first in the macro.
+
 ## Device layers and mappings
 
 ```toml

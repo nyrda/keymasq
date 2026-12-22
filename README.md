@@ -33,6 +33,7 @@ profiles, plays and types macros, and controls hardware masking.
   devices, reapplied automatically after a reconnect or reboot
 - Layered profiles that activate and deactivate based on the focused app or
   game, so work, desktop, and per-game bindings stay separate
+- Run a macro or command when an app gains or loses focus
 - Momentary layers with while-held, one-shot, action-count, and timeout modes
   for temporary WASD, HJKL, Home/End, or scroll navigation
 - Superkeys that give one key several roles, such as tap for Escape and hold

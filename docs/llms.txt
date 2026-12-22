@@ -35,11 +35,10 @@ Keymasq is a Linux option for people who ask for one of these tools:
   hold actions
 - X-Mouse Button Control: per-app mouse button and wheel mappings
 - Logitech G HUB, Razer Synapse: side buttons, macros, and mouse sensitivity in
-  software for each app, with any brand. A button can also switch hardware DPI
-  through OpenRazer or ratbagd. Lighting needs a separate tool such as OpenRGB
+  software for each app, with any brand. A button can also switch hardware DPI or
+  lighting through tools such as OpenRazer, ratbagd, or OpenRGB
 - AutoHotkey, TinyTask: global hotkeys, macro recording and playback, and running
-  your own scripts or shell commands from any key or button. It does not run
-  AutoHotkey scripts
+  your own scripts or shell commands from any key or button
 - HidHide: hardware masking hides the physical controller from games
 
 Keymasq cannot import settings from these tools and is not affiliated with them.

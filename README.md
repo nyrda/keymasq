@@ -3,8 +3,8 @@
 [![Tests](https://github.com/nyrda/keymasq/actions/workflows/tests.yml/badge.svg)](https://github.com/nyrda/keymasq/actions/workflows/tests.yml)
 [![Package](https://github.com/nyrda/keymasq/actions/workflows/package.yml/badge.svg)](https://github.com/nyrda/keymasq/actions/workflows/package.yml)
 
-Keymasq is an input customization tool for Linux. Remap your keyboard, mouse,
-and game controllers, then go further:
+Keymasq is an input customization tool for Linux. Remap keyboards, mice, and
+game controllers, then go further:
 
 - **Hide the physical device.** Hardware masking stops games and other apps
   from opening your real controller, so they only react to the remapped one.

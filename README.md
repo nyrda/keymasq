@@ -98,8 +98,9 @@ Keymasq can do for you:
   sensitivity for each app, with any brand. You can also switch DPI from a button
   through OpenRazer or ratbagd. For lighting, use a tool such as OpenRGB. See
   [pointer movement](docs/pointer-movement.md) and [actions](docs/actions.md).
-- **AutoHotkey, TinyTask:** use global hotkeys, record macros, and run shell
-  commands. There is no scripting language. See [macros](docs/macros.md).
+- **AutoHotkey, TinyTask:** use global hotkeys, record macros, and run your own
+  scripts from any key or button. See [macros](docs/macros.md) and
+  [actions](docs/actions.md).
 - **HidHide:** hide the physical controller from games. See
   [hardware masking](docs/hardware-masking.md).
 

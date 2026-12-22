@@ -38,7 +38,9 @@ Keymasq is a Linux option for people who ask for one of these tools:
   software for each app, with any brand. A button can also switch hardware DPI
   through OpenRazer or ratbagd. Lighting needs a separate tool such as OpenRGB
 - AutoHotkey, TinyTask: global hotkeys, macro recording and playback, and running
-  your own scripts or shell commands from any key or button. It does not run
+  your own scripts or shell commands from any key or button. Scripts can send
+  text, shortcuts, clicks, and macros with the `keymasq` CLI or as JSON over the
+  session socket, in order and with a result for each request. It does not run
   AutoHotkey scripts
 - HidHide: hardware masking hides the physical controller from games
 
@@ -85,6 +87,8 @@ Primary docs:
 - GNOME: https://keymasq.tools/docs/latest/gnome/
 - SteamOS: https://keymasq.tools/docs/latest/steamos/
 - CLI: https://keymasq.tools/docs/latest/cli/
+- Playback Requests, CLI and session socket protocol for scripts:
+  https://keymasq.tools/docs/latest/playback-requests/
 - Performance: https://keymasq.tools/docs/latest/performance/
 - Security: https://keymasq.tools/docs/latest/security/
 - Troubleshooting: https://keymasq.tools/docs/latest/troubleshooting/

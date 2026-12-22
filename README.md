@@ -99,8 +99,9 @@ Keymasq can do for you:
   through OpenRazer or ratbagd. For lighting, use a tool such as OpenRGB. See
   [pointer movement](docs/pointer-movement.md) and [actions](docs/actions.md).
 - **AutoHotkey, TinyTask:** use global hotkeys, record macros, and run your own
-  scripts from any key or button. See [macros](docs/macros.md) and
-  [actions](docs/actions.md).
+  scripts from any key or button. Scripts can send precise input through the
+  [CLI](docs/cli.md) or the [session socket](docs/playback-requests.md). See also
+  [macros](docs/macros.md).
 - **HidHide:** hide the physical controller from games. See
   [hardware masking](docs/hardware-masking.md).
 

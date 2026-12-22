@@ -4,16 +4,17 @@
 [![Package](https://github.com/nyrda/keymasq/actions/workflows/package.yml/badge.svg)](https://github.com/nyrda/keymasq/actions/workflows/package.yml)
 
 Keymasq is an input customization tool for Linux. Remap keyboards, mice, and
-game controllers, then go further:
+game controllers, from simple key swaps to complex setups:
 
-- **Hide the physical device.** Hardware masking stops games and other apps
-  from opening your real controller, so they only react to the remapped one.
-- **Build virtual controllers.** Drive a virtual gamepad from keys, buttons,
-  sticks, or gyro, or create a virtual flight stick.
-- **Edit macros on a timeline.** Record keyboard, mouse, and gamepad input,
-  then move, trim, and rescale it like clips in a video editor.
-- **Switch bindings per app.** Layered profiles follow the focused app or game,
-  across all your devices.
+- **Per-app profiles, superkeys, and combos.** Switch layers by focused window,
+  give one key tap, hold, and double-tap roles, or trigger global hotkeys and
+  rapidfire across devices.
+- **Timeline macro editor.** Record keyboard, mouse, and gamepad input, then
+  move, trim, and rescale actions like clips in a video editor.
+- **Analog, gyro, and virtual controllers.** Map sticks, triggers, or gyro to
+  mouse or gamepad output, or build custom virtual gamepads and flight sticks.
+- **Hardware masking.** Hide the physical device from games and other apps so
+  they only react to your remapped output.
 
 Keymasq works at the evdev layer, below the compositor, so a mapping behaves
 the same in every app.

@@ -72,7 +72,7 @@ cat <<SPEC_HEAD
 Name:           keymasq
 Version:        $VERSION
 Release:        ${RELEASE}%{?dist}
-Summary:        Input remapper for keyboards, mice, and game controllers, with layered profiles and macros
+Summary:        Customize and remap keyboards, mice, and game controllers
 
 License:        MIT
 URL:            https://keymasq.tools
@@ -98,8 +98,8 @@ Recommends:     python3dist(uvloop)
 %pyproject_buildrequires
 
 %description
-Input remapper for keyboards, mice, and game controllers, with layered
-profiles and macros.
+Keymasq is an input customization tool for Linux. Remap keyboards, mice, and
+game controllers, with per-app profiles, macros, and hardware masking.
 
 %prep
 %autosetup -n %{buildsubdir}

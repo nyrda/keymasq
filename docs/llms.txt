@@ -1,19 +1,29 @@
 # Keymasq agent guide
 
-Keymasq is a Linux keyboard, mouse, and game controller remapper with per-app
-profiles, macros, combos, superkeys, analog controls, rapidfire, and virtual
-keyboard/mouse/gamepad output.
+Keymasq is an input customization tool for Linux. It remaps keyboards, mice, and
+game controllers, with per-app profiles, macros, hardware masking, combos,
+superkeys, analog controls, rapidfire, and virtual keyboard/mouse/gamepad output.
 
 Use this file as the entry point for web agents. For any task that edits or
 generates Keymasq config, fetch the focused reference below instead of guessing
 syntax from memory.
 
-Architecture: Keymasq uses a double-broker design. `keymasqd` is the
-privileged system daemon that grabs evdev devices, emits virtual input, stores
-and plays macros, records input, and runs active remaps. `keymasq-session` is
-the per-user broker that owns profile resolution, active-window tracking, and
-GUI/CLI-facing state. The `keymasq` GUI and CLI talk to `keymasq-session`, not
-directly to kernel input devices or daemon-owned macro files.
+Architecture: Keymasq uses a double-broker design. `keymasqd` is the system
+daemon that grabs evdev devices, emits virtual input, stores and plays macros,
+records macros on request, and runs active remaps. It runs as a dedicated
+`keymasq` system user, not as root, and has no Linux capabilities.
+`keymasq-session` is the per-user broker that owns profile resolution,
+active-window tracking, and GUI/CLI-facing state. The `keymasq` GUI and CLI talk
+to `keymasq-session`, not directly to kernel input devices or daemon-owned macro
+files.
+
+Privacy: Keymasq has no telemetry. Package installs make no internet connections
+of their own. The installed AppImage checks `repo.keymasq.tools` for updates,
+which users can turn off. Macro recording runs only when the user starts it,
+shows a desktop notification, has a time limit by default, and is stored locally
+under `/var/lib/keymasq/`. Keymasq does not protect input from unsandboxed
+programs running as the same user. Full model:
+https://keymasq.tools/docs/latest/security/
 
 ## Agent references
 

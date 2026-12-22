@@ -4,7 +4,7 @@
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
   <name>Keymasq</name>
-  <summary>Customize keyboards, mice, and gamepads</summary>
+  <summary>Customize and remap keyboards, mice, and game controllers</summary>
   <developer id="tools.keymasq">
     <name>nyrda</name>
   </developer>
@@ -13,16 +13,38 @@
   <update_contact>nyrda@keymasq.tools</update_contact>
   <description>
     <p>
-      Keymasq is an input remapper for keyboards, mice, and game controllers.
-      Customize keys, buttons, clicks, wheels, sticks, and triggers with
-      layered profiles, window-aware activation, macros, superkeys, and
-      combos.
+      Keymasq is an input customization tool for Linux. Remap keyboards, mice,
+      and game controllers with layered profiles that follow the focused app or
+      game.
     </p>
+    <p>Key features:</p>
+    <ul>
+      <li>Hardware masking stops games and other apps from opening the physical controller, so they only react to the remapped one</li>
+      <li>Virtual gamepads driven by keys, buttons, sticks, or gyro, and virtual flight sticks</li>
+      <li>Macro recording with a timeline editor for keyboard, mouse, and gamepad input</li>
+      <li>Gyro and tilt controls for PlayStation, Nintendo, and Steam controllers</li>
+      <li>Superkeys, combos, and global hotkeys across several devices</li>
+      <li>Rapidfire for autoclicker and auto-fire mappings</li>
+    </ul>
     <p>
-      Use it for workflows like an autoclicker, game auto-fire, app-specific
-      shortcuts, and multi-step automation.
+      Keymasq needs its background services to be running. The installation
+      guide on the website explains how to start them.
     </p>
   </description>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Remap mouse side buttons in a profile</caption>
+      <image>https://keymasq.tools/docs/latest/assets/screenshots/keymasq_profile.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Edit recorded macros on a timeline</caption>
+      <image>https://keymasq.tools/docs/latest/assets/screenshots/macro_edit_selection_timing.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Map controller buttons and sticks</caption>
+      <image>https://keymasq.tools/docs/latest/assets/screenshots/keymasq_gamepad_device.png</image>
+    </screenshot>
+  </screenshots>
   <categories>
     <category>Settings</category>
     <category>HardwareSettings</category>
@@ -36,6 +58,10 @@
     <keyword>customize</keyword>
     <keyword>macro</keyword>
     <keyword>combo</keyword>
+    <keyword>hotkey</keyword>
+    <keyword>autoclicker</keyword>
+    <keyword>gyro</keyword>
+    <keyword>wayland</keyword>
   </keywords>
   <content_rating type="oars-1.1"/>
   <releases>

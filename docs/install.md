@@ -1,8 +1,9 @@
 # Installation guide
 
-Pick your distribution below. Keymasq runs as two services. One is a
-privileged system daemon that accesses input devices, and the other is a
-per-user service that manages your profiles, window tracking, and GUI requests.
+Pick your distribution below. Keymasq runs as two services. One is a system
+daemon that accesses input devices. It runs as a dedicated `keymasq` system user,
+not as root, and has no Linux capabilities. The other is a per-user service that
+manages your profiles, window tracking, and GUI requests.
 
 ## 1. Package installs (recommended)
 

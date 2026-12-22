@@ -14,9 +14,7 @@ COMMON_METADATA = {
     "maintainer": "nyrda <nyrda@keymasq.tools>",
     "pkgname": "keymasq",
     "pkgrel": "1",
-    "pkgdesc": (
-        "Input remapper for keyboards, mice, and game controllers, with layered profiles and macros"
-    ),
+    "pkgdesc": "Customize and remap keyboards, mice, and game controllers",
     "arch": ["any"],
     "url": "https://keymasq.tools",
     "license": ["MIT"],

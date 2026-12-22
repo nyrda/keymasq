@@ -49,7 +49,7 @@ def main() -> None:
 
     parser = argparse.ArgumentParser(
         prog="keymasq",
-        description="Keymasq CLI - Key remapping tool",
+        description="Keymasq CLI - Input customization for Linux",
         epilog=f"Full CLI reference: {_docs_url()}",
     )
     parser.add_argument(

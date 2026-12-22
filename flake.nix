@@ -1,5 +1,5 @@
 {
-  description = "Keymasq - input remapper for keyboards, mice, and game controllers";
+  description = "Keymasq - customize and remap keyboards, mice, and game controllers";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -181,7 +181,7 @@
           '';
 
           meta = {
-            description = "Input remapper for keyboards, mice, and game controllers, with layered profiles and macros";
+            description = "Customize and remap keyboards, mice, and game controllers";
             homepage = "https://keymasq.tools";
             changelog = "https://github.com/nyrda/keymasq/blob/master/CHANGELOG.md";
             sourceProvenance = [ lib.sourceTypes.fromSource ];

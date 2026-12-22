@@ -94,9 +94,10 @@ Keymasq can do for you:
   tap and hold actions. See [superkeys](docs/superkeys.md).
 - **X-Mouse Button Control:** give mouse buttons and the wheel different actions
   in each app. See [profiles](docs/profiles.md).
-- **Logitech G HUB, Razer Synapse:** set up side buttons, per-app profiles, and
-  macros for any brand. Keymasq does not control lighting, and changes DPI only
-  through tools such as OpenRazer or ratbagd. See [actions](docs/actions.md).
+- **Logitech G HUB, Razer Synapse:** set up side buttons, macros, and mouse
+  sensitivity for each app, with any brand. You can also switch DPI from a button
+  through OpenRazer or ratbagd. For lighting, use a tool such as OpenRGB. See
+  [pointer movement](docs/pointer-movement.md) and [actions](docs/actions.md).
 - **AutoHotkey, TinyTask:** use global hotkeys, record macros, and run shell
   commands. There is no scripting language. See [macros](docs/macros.md).
 - **HidHide:** hide the physical controller from games. See

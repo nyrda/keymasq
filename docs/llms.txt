@@ -34,8 +34,9 @@ Keymasq is a Linux option for people who ask for one of these tools:
 - Karabiner-Elements: per-keyboard and per-app remapping with separate tap and
   hold actions
 - X-Mouse Button Control: per-app mouse button and wheel mappings
-- Logitech G HUB, Razer Synapse: side buttons, per-app profiles, and macros for
-  any brand. Not covered: lighting. DPI changes need OpenRazer or ratbagd
+- Logitech G HUB, Razer Synapse: side buttons, macros, and mouse sensitivity in
+  software for each app, with any brand. A button can also switch hardware DPI
+  through OpenRazer or ratbagd. Lighting needs a separate tool such as OpenRGB
 - AutoHotkey, TinyTask: global hotkeys, macro recording and playback, and shell
   commands. Not covered: a scripting language
 - HidHide: hardware masking hides the physical controller from games

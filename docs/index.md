@@ -1,9 +1,10 @@
 # Keymasq
 
-Keymasq remaps keyboards, mice, and game controllers on Linux. You configure
-it in a GUI. Profiles are layered and can activate when a given window has
-focus. It also has macros, superkeys, and combos. Use it to build an
-autoclicker, game auto-fire, app-specific shortcuts, and multi-step automation.
+Keymasq is an input customization tool for Linux. Remap keyboards, mice, and
+game controllers, all configured in a GUI. Profiles are layered and can activate
+when a given window has focus. It also has macros, superkeys, and combos. Use it
+to build an autoclicker, game auto-fire, app-specific shortcuts, and multi-step
+automation.
 
 ## Common use cases
 

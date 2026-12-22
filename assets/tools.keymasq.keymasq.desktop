@@ -2,7 +2,7 @@
 Version=1.0
 Name=Keymasq
 GenericName=Input Customization Tool
-Comment=Customize keyboard, mouse, and gamepad input
+Comment=Customize and remap keyboards, mice, and game controllers
 Exec=keymasq
 Icon=tools.keymasq.keymasq
 Terminal=false

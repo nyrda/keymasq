@@ -3,12 +3,17 @@
 [![Tests](https://github.com/nyrda/keymasq/actions/workflows/tests.yml/badge.svg)](https://github.com/nyrda/keymasq/actions/workflows/tests.yml)
 [![Package](https://github.com/nyrda/keymasq/actions/workflows/package.yml/badge.svg)](https://github.com/nyrda/keymasq/actions/workflows/package.yml)
 
-Keymasq is an input customization tool for Linux, built around a full input
-remapper for keyboards, mice, and game controllers. One tool covers keys,
-buttons, clicks, wheels, sticks, and triggers. Remap a key or a mouse side
-button, aim with a controller's gyro, turn a stick into mouse movement, or
-switch bindings automatically based on the focused app, all from the same
-layered profiles.
+Keymasq is an input customization tool for Linux. Remap your keyboard, mouse,
+and game controllers, then go further:
+
+- **Hide the physical device.** Hardware masking stops games and other apps
+  from opening your real controller, so they only react to the remapped one.
+- **Build virtual controllers.** Drive a virtual gamepad from keys, buttons,
+  sticks, or gyro, or create a virtual flight stick.
+- **Edit macros on a timeline.** Record keyboard, mouse, and gamepad input,
+  then move, trim, and rescale it like clips in a video editor.
+- **Switch bindings per app.** Layered profiles follow the focused app or game,
+  across all your devices.
 
 Keymasq works at the evdev layer, below the compositor, so a mapping behaves
 the same in every app.
@@ -23,8 +28,8 @@ profiles, plays and types macros, and controls hardware masking.
 
 - Remap keyboard, mouse, and game controller inputs, including mouse side
   buttons and vendor macro keys, without proprietary software
-- Optional hardware masking that hides a physical device from other apps, so a
-  game sees only the remapped controller and not both
+- Optional [hardware masking](docs/hardware-masking.md) for USB and Bluetooth
+  devices, reapplied automatically after a reconnect or reboot
 - Layered profiles that activate and deactivate based on the focused app or
   game, so work, desktop, and per-game bindings stay separate
 - Momentary layers with while-held, one-shot, action-count, and timeout modes
@@ -83,15 +88,17 @@ and [GNOME setup](docs/gnome.md) for the extension.
   Root is used to install Keymasq and for short jobs that set up hardware
   access.
 - **No telemetry.** Keymasq sends no usage data. Installed from a package, it
-  makes no internet connections of its own. The AppImage checks
-  `repo.keymasq.tools` for a new release at most once a day, and you can turn
-  that off under **Install & Updates**.
+  makes no internet connections of its own. The installed AppImage looks for a
+  new release on `repo.keymasq.tools` when you open the GUI, normally once a
+  day. You can turn that off under **Install & Updates**.
 - **Recordings stay on your computer.** Macro recording runs only after you
   start it, shows a desktop notification, and stores its data under
   `/var/lib/keymasq/`.
-- **Easy to undo.** Stop the service and your devices behave as they did
-  before. If a mapping goes wrong, double-tap `Ctrl+Alt+Esc` to release every
-  device and start over. See [how to uninstall](docs/install.md#uninstall).
+- **Easy to undo.** If a mapping goes wrong, run
+  `sudo systemctl stop keymasqd`. This releases every device, removes any
+  masking, and your input behaves as it did before. If a macro or key gets
+  stuck, tap `Ctrl+Alt+Esc` on a keyboard that Keymasq is remapping. See
+  [how to uninstall](docs/install.md#uninstall).
 
 ## Quick start
 
@@ -130,18 +137,28 @@ sudo dnf install keymasq
 
 ### NixOS
 
-Add the flake and enable its module, which also sets up the services:
+Add the flake input:
 
 ```nix
+inputs.keymasq.url = "github:nyrda/keymasq";
+```
+
+Then add `keymasq` to the arguments of your `outputs` function, and these
+entries to the `modules` list of your system:
+
+```nix
+keymasq.nixosModules.default
 {
-  inputs.keymasq.url = "github:nyrda/keymasq";
-  # In your system's modules:
-  # keymasq.nixosModules.default
-  # { services.keymasq = { enable = true; installPackage = true; }; }
+  services.keymasq = {
+    enable = true;
+    installPackage = true;
+  };
 }
 ```
 
-See [docs/install.md](docs/install.md#nixos) for a complete example.
+The module also sets up both services, so you can skip
+[Start the services](#start-the-services). See
+[docs/install.md](docs/install.md#nixos) for a complete flake.
 
 ### openSUSE
 
@@ -213,11 +230,15 @@ profile format and merge rules.
 Only `keymasq-session` talks to the daemon. The GUI and CLI talk to
 that session broker and never open kernel input devices themselves.
 
-Keymasq keeps other local users and sandboxed apps away from your input, and
-limits what its daemon and its root helper can do. It cannot protect your input
-from other programs you run as your own user, because those can already change
-your Keymasq configuration. The daemon enforces a time limit on macro
-recording, and administrators can turn the recorder off in
+While your session is connected to the daemon, other local users cannot use
+Keymasq to read or change your input. Sandboxed apps cannot reach Keymasq by
+default. On a shared computer, set `daemon_allowed_uids` in
+`/etc/keymasq/security.toml`, because otherwise any regular user can claim the
+daemon while nobody else is using it.
+
+Keymasq cannot protect your input from other programs you run as your own user,
+because those can already change your Keymasq configuration. The daemon enforces
+a time limit on macro recording, and administrators can turn the recorder off in
 `/etc/keymasq/security.toml`.
 
 See [docs/security.md](docs/security.md) for details.

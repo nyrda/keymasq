@@ -1,8 +1,8 @@
 # Keymasq agent guide
 
-Keymasq is a Linux keyboard, mouse, and game controller remapper with per-app
-profiles, macros, combos, superkeys, analog controls, rapidfire, and virtual
-keyboard/mouse/gamepad output.
+Keymasq is an input customization tool for Linux. It remaps keyboards, mice, and
+game controllers, with per-app profiles, macros, hardware masking, combos,
+superkeys, analog controls, rapidfire, and virtual keyboard/mouse/gamepad output.
 
 Use this file as the entry point for web agents. For any task that edits or
 generates Keymasq config, fetch the focused reference below instead of guessing

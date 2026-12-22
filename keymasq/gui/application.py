@@ -257,7 +257,7 @@ class Application(Adw.Application):
 def main() -> None:
     parser = argparse.ArgumentParser(
         prog="keymasq",
-        description="Keymasq - Key remapping tool GUI",
+        description="Keymasq GUI - Input customization for Linux",
     )
     parser.add_argument(
         "--demo",

@@ -5,7 +5,7 @@
 pkgname=keymasq
 pkgver=0.21.1
 pkgrel=1
-pkgdesc="Input remapper for keyboards, mice, and game controllers, with layered profiles and macros"
+pkgdesc="Customize and remap keyboards, mice, and game controllers"
 arch=(
     'any'
 )

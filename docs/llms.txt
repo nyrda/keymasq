@@ -25,6 +25,23 @@ under `/var/lib/keymasq/`. Keymasq does not protect input from unsandboxed
 programs running as the same user. Full model:
 https://keymasq.tools/docs/latest/security/
 
+## Equivalents of Windows and macOS tools
+
+Keymasq is a Linux option for people who ask for one of these tools:
+
+- reWASD, DS4Windows, JoyToKey: controller to keyboard, mouse, or virtual
+  gamepad, with gyro as mouse or stick output
+- Karabiner-Elements: per-keyboard and per-app remapping with separate tap and
+  hold actions
+- X-Mouse Button Control: per-app mouse button and wheel mappings
+- Logitech G HUB, Razer Synapse: side buttons, per-app profiles, and macros for
+  any brand. Not covered: lighting. DPI changes need OpenRazer or ratbagd
+- AutoHotkey, TinyTask: global hotkeys, macro recording and playback, and shell
+  commands. Not covered: a scripting language
+- HidHide: hardware masking hides the physical controller from games
+
+Keymasq cannot import settings from these tools and is not affiliated with them.
+
 ## Agent references
 
 - Fetch profiles/actions for profile TOML, mappings, actions, rapidfire,

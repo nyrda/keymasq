@@ -16,8 +16,8 @@ game controllers, from simple key swaps to complex setups:
 - **Hardware masking.** Hide the physical device from games and other apps so
   they only react to your remapped output.
 
-Keymasq works at the evdev layer, below the compositor, so a mapping behaves
-the same in every app.
+Keymasq works at the evdev layer, below the compositor, so mappings do not
+depend on desktop integration.
 
 ![Keymasq main window showing a mouse profile with mapped side buttons](docs/assets/screenshots/keymasq_profile.png)
 
@@ -81,6 +81,28 @@ integration. The GUI guides you through setup.
 Desktop actions such as switching workspaces or tiling windows vary
 by desktop. See the [support matrix](docs/wayland.md) for details
 and [GNOME setup](docs/gnome.md) for the extension.
+
+## Coming from Windows or macOS
+
+If you are looking for a Linux version of one of these tools, this is what
+Keymasq can do for you:
+
+- **reWASD, DS4Windows, JoyToKey:** map a controller to the keyboard, the mouse,
+  or a virtual gamepad, and use its gyro as a mouse or stick. See
+  [game controllers](docs/gamepad.md).
+- **Karabiner-Elements:** remap each keyboard on its own, per app, with separate
+  tap and hold actions. See [superkeys](docs/superkeys.md).
+- **X-Mouse Button Control:** give mouse buttons and the wheel different actions
+  in each app. See [profiles](docs/profiles.md).
+- **Logitech G HUB, Razer Synapse:** set up side buttons, per-app profiles, and
+  macros for any brand. Keymasq does not control lighting, and changes DPI only
+  through tools such as OpenRazer or ratbagd. See [actions](docs/actions.md).
+- **AutoHotkey, TinyTask:** use global hotkeys, record macros, and run shell
+  commands. There is no scripting language. See [macros](docs/macros.md).
+- **HidHide:** hide the physical controller from games. See
+  [hardware masking](docs/hardware-masking.md).
+
+Keymasq is not affiliated with these products and cannot import their settings.
 
 ## Quick start
 

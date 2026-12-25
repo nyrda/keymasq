@@ -219,6 +219,36 @@ async def wait_for_active_keys_to_clear(
         )
 
 
+async def grab_when_idle(
+    device_runtime: GrabbedDeviceRuntime,
+    *,
+    asyncio_mod: AsyncioModule,
+    time_mod: TimeModule,
+    log: logging.Logger,
+    active_key_idle_max_wait_s: float,
+    active_key_idle_log_interval_s: float,
+) -> None:
+    """Take the exclusive grab at a moment when no key is down.
+
+    A key that is down when the grab starts stays pressed for every other
+    reader, such as the compositor, because the grab hides its release.
+    """
+    while (device := device_runtime.device) is not None:
+        await wait_for_active_keys_to_clear(
+            device_runtime,
+            asyncio_mod=asyncio_mod,
+            time_mod=time_mod,
+            log=log,
+            active_key_idle_max_wait_s=active_key_idle_max_wait_s,
+            active_key_idle_log_interval_s=active_key_idle_log_interval_s,
+        )
+        device.grab()
+        # Only a check under the grab is final: a key can go down after the wait.
+        if not read_active_key_codes(device_runtime):
+            return
+        device.ungrab()
+
+
 def seed_startup_held_actions(
     device_runtime: GrabbedDeviceRuntime,
     *,

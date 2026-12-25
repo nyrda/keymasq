@@ -867,7 +867,7 @@ class GrabbedDevice:
             )
             await self._configure_default_output()
 
-            await grab.wait_for_active_keys_to_clear(
+            await grab.grab_when_idle(
                 self,
                 asyncio_mod=adapters.ASYNCIO_RUNTIME,
                 time_mod=time,
@@ -875,7 +875,6 @@ class GrabbedDevice:
                 active_key_idle_max_wait_s=ACTIVE_KEY_IDLE_MAX_WAIT_S,
                 active_key_idle_log_interval_s=ACTIVE_KEY_IDLE_LOG_INTERVAL_S,
             )
-            self.device.grab()
             await update_touchpad_fuzz(self)
         except asyncio.CancelledError:
             await self._cleanup_failed_grab()

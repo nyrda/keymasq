@@ -1,6 +1,7 @@
 import asyncio
 import errno
 import os
+import socket
 import threading
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
@@ -434,6 +435,88 @@ async def test_mouse_events_continue_during_controller_uinput_io(monkeypatch, ph
         else:
             await operation
         await controller.release()
+
+
+class _SharedKeyboard:
+    name = "keyboard"
+    info = SimpleNamespace(vendor=0x1234, product=0x5678, version=None, bustype=None)
+
+    def __init__(self) -> None:
+        self.down: set[int] = set()
+        self.other_reader_down: set[int] = set()
+        self.grabbed = False
+        self.press_after_idle_query: int | None = None
+        self._rx, self._tx = socket.socketpair()
+        self._rx.setblocking(False)
+
+    def key(self, code: int, value: int) -> None:
+        readers = [self.down] if self.grabbed else [self.down, self.other_reader_down]
+        for held in readers:
+            (held.add if value else held.discard)(code)
+        self._tx.send(b"x")
+
+    def capabilities(self) -> dict[int, list[int]]:
+        return {evdev.ecodes.EV_KEY: [evdev.ecodes.KEY_E]}
+
+    def fileno(self) -> int:
+        return self._rx.fileno()
+
+    def read_one(self) -> None:
+        self._rx.recv(4096)
+
+    def active_keys(self) -> list[int]:
+        active = sorted(self.down)
+        if not active and self.press_after_idle_query is not None:
+            code, self.press_after_idle_query = self.press_after_idle_query, None
+            self.key(code, 1)
+        return active
+
+    def grab(self) -> None:
+        self.grabbed = True
+
+    def ungrab(self) -> None:
+        self.grabbed = False
+
+    def close(self) -> None:
+        self._rx.close()
+        self._tx.close()
+
+
+@pytest.mark.asyncio
+async def test_key_pressed_just_before_the_grab_is_not_left_down_for_other_readers(monkeypatch):
+    keyboard = _SharedKeyboard()
+    keyboard.key(evdev.ecodes.KEY_E, 1)
+    keyboard.press_after_idle_query = evdev.ecodes.KEY_E
+    monkeypatch.setattr(grabbed_device, "_device_input", lambda _path: keyboard)
+    monkeypatch.setattr(grabbed_device.evdev, "UInput", FakeUInput)
+
+    async def idle_event_loop(*_args, **_kwargs):
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(pipeline, "event_loop", idle_event_loop)
+    statuses: list[tuple[str, bool, bool]] = []
+
+    async def record_status(_command, data):
+        statuses.append((data["state"], keyboard.grabbed, device.running))
+
+    device = make_grabbed_device(
+        monkeypatch, device_type=DeviceType.KEYBOARD, broadcast_callback=record_status
+    )
+
+    grabbing = asyncio.create_task(device.grab())
+    try:
+        for _ in range(2):
+            await asyncio.wait({grabbing}, timeout=0.1)
+            assert keyboard.other_reader_down == {evdev.ecodes.KEY_E}
+            keyboard.key(evdev.ecodes.KEY_E, 0)
+        await asyncio.wait_for(grabbing, 3)
+
+        assert keyboard.other_reader_down == set()
+        assert keyboard.grabbed
+        assert statuses == [("waiting", False, False), ("ready", True, True)]
+    finally:
+        grabbing.cancel()
+        await device.release()
 
 
 @pytest.mark.asyncio

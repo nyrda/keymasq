@@ -1,6 +1,6 @@
 import errno
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 import evdev
 
@@ -104,9 +104,11 @@ async def wait_for_active_keys_to_clear(
     log: logging.Logger,
     active_key_idle_max_wait_s: float,
     active_key_idle_log_interval_s: float,
-) -> None:
+    confirm_idle: Callable[[], list[int]] | None = None,
+) -> float | None:
+    """Return the seconds waited if a wait was reported, so the caller can report its end."""
     if device_runtime.device is None:
-        return
+        return None
 
     started_at = time_mod.monotonic()
     warned = False
@@ -122,28 +124,23 @@ async def wait_for_active_keys_to_clear(
                 device_runtime.hardware_id,
                 exc,
             )
-            return
+            return None
         except Exception:
             log.exception(
                 "[%s] unexpected failure reading active keys before grab; proceeding with grab",
                 device_runtime.hardware_id,
             )
-            return
+            return None
+
+        if not active_codes and confirm_idle is not None:
+            active_codes = confirm_idle()
 
         now = time_mod.monotonic()
         if not active_codes:
-            if warned:
-                await broadcast_grab_status(
-                    device_runtime,
-                    "ready",
-                    [],
-                    waited_s=now - started_at,
-                    log=log,
-                )
-                log.info(
-                    "[%s] active keys cleared, proceeding with grab", device_runtime.hardware_id
-                )
-            return
+            if not warned:
+                return None
+            log.info("[%s] active keys cleared, proceeding with grab", device_runtime.hardware_id)
+            return now - started_at
 
         active_names = [
             event_name
@@ -217,6 +214,52 @@ async def wait_for_active_keys_to_clear(
             errno_mod=errno,
             log=log,
         )
+
+
+async def grab_when_idle(
+    device_runtime: GrabbedDeviceRuntime,
+    *,
+    asyncio_mod: AsyncioModule,
+    time_mod: TimeModule,
+    log: logging.Logger,
+    active_key_idle_max_wait_s: float,
+    active_key_idle_log_interval_s: float,
+) -> float | None:
+    """Take the exclusive grab at a moment when no key is down.
+
+    A key that is down when the grab starts stays pressed for every other
+    reader, such as the compositor, because the grab hides its release.
+    Returns the seconds waited if a wait was reported.
+    """
+    device = device_runtime.device
+    if device is None:
+        return None
+    grabbed = False
+
+    def grab_if_idle() -> list[int]:
+        nonlocal grabbed
+        device.grab()
+        # Only a check under the grab is final: a key can go down after the last one.
+        active_codes = read_active_key_codes(device_runtime) or []
+        if active_codes:
+            device.ungrab()
+        else:
+            grabbed = True
+        return active_codes
+
+    waited_s = await wait_for_active_keys_to_clear(
+        device_runtime,
+        asyncio_mod=asyncio_mod,
+        time_mod=time_mod,
+        log=log,
+        active_key_idle_max_wait_s=active_key_idle_max_wait_s,
+        active_key_idle_log_interval_s=active_key_idle_log_interval_s,
+        confirm_idle=grab_if_idle,
+    )
+    if not grabbed:
+        # The wait gives up without confirming when the key state is unreadable.
+        device.grab()
+    return waited_s
 
 
 def seed_startup_held_actions(

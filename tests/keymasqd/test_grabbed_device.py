@@ -438,8 +438,6 @@ async def test_mouse_events_continue_during_controller_uinput_io(monkeypatch, ph
 
 
 class _SharedKeyboard:
-    """A keyboard another process reads too, with the kernel's grab semantics."""
-
     name = "keyboard"
     info = SimpleNamespace(vendor=0x1234, product=0x5678, version=None, bustype=None)
 

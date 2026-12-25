@@ -867,7 +867,7 @@ class GrabbedDevice:
             )
             await self._configure_default_output()
 
-            await grab.grab_when_idle(
+            waited_s = await grab.grab_when_idle(
                 self,
                 asyncio_mod=adapters.ASYNCIO_RUNTIME,
                 time_mod=time,
@@ -891,6 +891,14 @@ class GrabbedDevice:
                 log=log,
             )
         )
+
+        # A slow client can hold this up, so it comes after the reader has started.
+        if waited_s is not None:
+            try:
+                await grab.broadcast_grab_status(self, "ready", [], waited_s=waited_s, log=log)
+            except asyncio.CancelledError:
+                await self.release()
+                raise
 
         # Hiding waits on a root job. The reader is already running, so a slow
         # job never leaves a grabbed source unread.

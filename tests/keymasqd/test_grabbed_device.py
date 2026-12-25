@@ -496,10 +496,10 @@ async def test_key_pressed_just_before_the_grab_is_not_left_down_for_other_reade
         await asyncio.Event().wait()
 
     monkeypatch.setattr(pipeline, "event_loop", idle_event_loop)
-    statuses: list[tuple[str, bool]] = []
+    statuses: list[tuple[str, bool, bool]] = []
 
     async def record_status(_command, data):
-        statuses.append((data["state"], keyboard.grabbed))
+        statuses.append((data["state"], keyboard.grabbed, device.running))
 
     device = make_grabbed_device(
         monkeypatch, device_type=DeviceType.KEYBOARD, broadcast_callback=record_status
@@ -515,7 +515,7 @@ async def test_key_pressed_just_before_the_grab_is_not_left_down_for_other_reade
 
         assert keyboard.other_reader_down == set()
         assert keyboard.grabbed
-        assert statuses == [("waiting", False), ("ready", True)]
+        assert statuses == [("waiting", False, False), ("ready", True, True)]
     finally:
         grabbing.cancel()
         await device.release()

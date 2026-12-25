@@ -447,7 +447,7 @@ class _SharedKeyboard:
         self.down: set[int] = set()
         self.other_reader_down: set[int] = set()
         self.grabbed = False
-        self.press_after_next_query: int | None = None
+        self.press_after_idle_query: int | None = None
         self._rx, self._tx = socket.socketpair()
         self._rx.setblocking(False)
 
@@ -468,8 +468,8 @@ class _SharedKeyboard:
 
     def active_keys(self) -> list[int]:
         active = sorted(self.down)
-        code, self.press_after_next_query = self.press_after_next_query, None
-        if code is not None:
+        if not active and self.press_after_idle_query is not None:
+            code, self.press_after_idle_query = self.press_after_idle_query, None
             self.key(code, 1)
         return active
 
@@ -487,7 +487,8 @@ class _SharedKeyboard:
 @pytest.mark.asyncio
 async def test_key_pressed_just_before_the_grab_is_not_left_down_for_other_readers(monkeypatch):
     keyboard = _SharedKeyboard()
-    keyboard.press_after_next_query = evdev.ecodes.KEY_E
+    keyboard.key(evdev.ecodes.KEY_E, 1)
+    keyboard.press_after_idle_query = evdev.ecodes.KEY_E
     monkeypatch.setattr(grabbed_device, "_device_input", lambda _path: keyboard)
     monkeypatch.setattr(grabbed_device.evdev, "UInput", FakeUInput)
 
@@ -495,17 +496,26 @@ async def test_key_pressed_just_before_the_grab_is_not_left_down_for_other_reade
         await asyncio.Event().wait()
 
     monkeypatch.setattr(pipeline, "event_loop", idle_event_loop)
-    device = make_grabbed_device(monkeypatch, device_type=DeviceType.KEYBOARD)
+    statuses: list[tuple[str, bool]] = []
+
+    async def record_status(_command, data):
+        statuses.append((data["state"], keyboard.grabbed))
+
+    device = make_grabbed_device(
+        monkeypatch, device_type=DeviceType.KEYBOARD, broadcast_callback=record_status
+    )
 
     grabbing = asyncio.create_task(device.grab())
     try:
-        await asyncio.wait({grabbing}, timeout=0.1)
-        assert keyboard.other_reader_down == {evdev.ecodes.KEY_E}
-        keyboard.key(evdev.ecodes.KEY_E, 0)
+        for _ in range(2):
+            await asyncio.wait({grabbing}, timeout=0.1)
+            assert keyboard.other_reader_down == {evdev.ecodes.KEY_E}
+            keyboard.key(evdev.ecodes.KEY_E, 0)
         await asyncio.wait_for(grabbing, 3)
 
         assert keyboard.other_reader_down == set()
         assert keyboard.grabbed
+        assert statuses == [("waiting", False), ("ready", True)]
     finally:
         grabbing.cancel()
         await device.release()

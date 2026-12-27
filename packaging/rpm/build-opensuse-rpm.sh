@@ -66,7 +66,7 @@ Vendor: nyrda
 Packager: nyrda <nyrda@keymasq.tools>
 BuildArch: x86_64
 Requires: acl
-Requires: python3 >= 3.12
+Requires: python3 >= 3.13
 Requires: ${RPM_EVDEV_DEP}
 Requires: ${RPM_TOMLI_W_DEP}
 Requires: ${RPM_DBUS_NEXT_DEP}

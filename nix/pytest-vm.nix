@@ -4,8 +4,6 @@
   keymasqPackage,
   keymasqModule,
   source,
-  checkName ? "pytest-vm",
-  evdevPackage ? pkgs.python3Packages.evdev,
 }:
 
 let
@@ -18,7 +16,7 @@ let
   testPython = pkgs.python3.withPackages (
     ps: with ps; [
       dbus-next
-      evdevPackage
+      evdev
       pygobject3
       pytest
       pytest-asyncio
@@ -78,8 +76,8 @@ EOF
 in
 {
   checks = {
-    ${checkName} = pkgs.testers.runNixOSTest {
-      name = checkName;
+    pytest-vm = pkgs.testers.runNixOSTest {
+      name = "pytest-vm";
 
       nodes.machine =
         { ... }:

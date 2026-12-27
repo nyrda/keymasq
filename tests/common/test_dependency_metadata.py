@@ -47,6 +47,16 @@ def test_documented_base_dependencies_match_pyproject() -> None:
     assert _plain_bullets(listing) == declared
 
 
+def test_packages_require_the_minimum_python_version() -> None:
+    required = _pyproject()["project"]["requires-python"]
+    version = required.removeprefix(">=")
+
+    assert f"- Minimum supported Python version: `{version}`" in _doc_section("Python version")
+    assert f"X-Python3-Version: >= {version}\n" in _read("debian/control")
+    assert f"'python>={version}'" in _pkgbuild_depends("PKGBUILD")
+    assert f"Requires: python3 >= {version}\n" in _read("packaging/rpm/build-opensuse-rpm.sh")
+
+
 def test_uvloop_is_speedups_extra_not_base_dependency() -> None:
     project = _pyproject()["project"]
 

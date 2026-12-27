@@ -170,9 +170,8 @@ lints the screenshot harness under `nix/docshots/` and runs no tests. Use
 `full` for multi-area changes, shared code, or before handing off a broad
 refactor.
 
-Pytest runs against the python-evdev version in the current nixpkgs. Use
-`--evdev 1.6.1` or `--evdev 1.7.0` to run the compatibility lanes for older
-python-evdev releases.
+The dev shell uses Python 3.13, the oldest supported version. The Nix package and
+the VM suites use the default Python version in nixpkgs.
 
 Test modules live under `tests/common/`, `tests/keymasqd/`, `tests/session/`, or
 `tests/gui/`. Pytest assigns each test its directory's category. Keep shared
@@ -219,9 +218,8 @@ Use the integration helper from the repository root:
 ./scripts/integration.sh masking-recovery --repeat 3
 ```
 
-`--scenario` runs selected daemon/session scenarios, `--repeat` repeats the
-selected checks, and `--evdev` selects the python-evdev version for
-daemon/session checks. List the available shortcuts with:
+`--scenario` runs selected daemon/session scenarios and `--repeat` repeats the
+selected checks. List the available shortcuts with:
 
 ```bash
 ./scripts/integration.sh --help

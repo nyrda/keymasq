@@ -22,7 +22,7 @@ def _run_before_mutation_guard(
     callback_ran = False
 
     @contextmanager
-    def mutation_guard() -> Generator[None, None, None]:
+    def mutation_guard() -> Generator[None]:
         nonlocal callback_ran
         if not callback_ran:
             callback_ran = True

@@ -21,8 +21,8 @@ COMMON_METADATA = {
     "depends": [
         "acl",
         "slurp",
-        "python>=3.12",
-        "python-evdev>=1.6.0",
+        "python>=3.13",
+        "python-evdev>=1.7.0",
         "python-tomli-w>=1.0.0",
         "python-dbus-next>=0.2.3",
         "python-uvloop",

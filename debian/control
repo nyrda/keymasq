@@ -13,6 +13,7 @@ Build-Depends:
  python3-wheel
 Standards-Version: 4.7.2
 Rules-Requires-Root: no
+X-Python3-Version: >= 3.13
 Homepage: https://keymasq.tools
 
 Package: keymasq

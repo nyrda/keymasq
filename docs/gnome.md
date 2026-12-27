@@ -1,7 +1,7 @@
 # GNOME support
 
 Keymasq supports GNOME 46 and newer through a GNOME Shell extension. It is
-tested on GNOME 46 (Ubuntu 24.04 LTS) and GNOME 50. The extension uses stable
+tested on GNOME 46 and GNOME 50. The extension uses stable
 Shell APIs with no breaking changes across this range.
 
 Keymasq does not support GNOME 45 and older.

@@ -20,7 +20,6 @@ from keymasq.keymasqd.runtime.force_feedback import (
 )
 from keymasq.keymasqd.runtime.grabbed_device import device as grabbed_device
 from keymasq.keymasqd.runtime.grabbed_device.device import GrabbedDevice
-from keymasq.keymasqd.runtime.outputs import uinput_supports_max_effects
 
 
 class _Upload:
@@ -347,48 +346,6 @@ def test_passthrough_output_feedback_capability_helpers() -> None:
 
     assert caps == {evdev.ecodes.EV_KEY: [evdev.ecodes.KEY_A]}
     assert has_passthrough_output_feedback(caps) is False
-
-
-def test_passthrough_uinput_kwargs_can_omit_unsupported_max_effects() -> None:
-    kwargs = grabbed_device._passthrough_uinput_kwargs(
-        caps={evdev.ecodes.EV_KEY: [evdev.ecodes.BTN_SOUTH]},
-        passthrough_name="pad",
-        passthrough_phys="keymasq/passthrough/pad",
-        passthrough_vendor=None,
-        passthrough_product=None,
-        passthrough_version=None,
-        passthrough_bustype=None,
-        passthrough_input_props=None,
-        ff_max_effects=0,
-        supports_max_effects=False,
-    )
-
-    assert "max_effects" not in kwargs
-
-
-def test_uinput_supports_max_effects_detects_evdev_constructor_shapes() -> None:
-    class _Evdev16StyleUInput:
-        def __init__(self, *, events=None, name="py-evdev-uinput", input_props=None) -> None:
-            self.events = events
-            self.name = name
-            self.input_props = input_props
-
-    class _Evdev17StyleUInput:
-        def __init__(
-            self,
-            *,
-            events=None,
-            name="py-evdev-uinput",
-            input_props=None,
-            max_effects=96,
-        ) -> None:
-            self.events = events
-            self.name = name
-            self.input_props = input_props
-            self.max_effects = max_effects
-
-    assert uinput_supports_max_effects(_Evdev16StyleUInput) is False
-    assert uinput_supports_max_effects(_Evdev17StyleUInput) is True
 
 
 class _FakeLoop:

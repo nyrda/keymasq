@@ -3,8 +3,6 @@
   system,
   keymasqPackage,
   keymasqModule,
-  checkSuffix ? "",
-  evdevPackage ? pkgs.python3Packages.evdev,
 }:
 
 let
@@ -12,7 +10,7 @@ let
   vmUid = 1000;
   runtimeDir = "/run/user/${toString vmUid}";
   testSource = ./daemon-session-integration-test;
-  testPython = pkgs.python3.withPackages (ps: [ evdevPackage ps.mfusepy ]);
+  testPython = pkgs.python3.withPackages (ps: [ ps.evdev ps.mfusepy ]);
   tomlFormat = pkgs.formats.toml { };
   vmSecurityConfig = {
     daemon_allowed_uids = [ vmUid ];
@@ -349,12 +347,12 @@ let
 in
 {
   checks = {
-    "daemon-session-integration-test${checkSuffix}" = mkDaemonSessionIntegrationTest {
-      name = "daemon-session-integration-test${checkSuffix}";
+    daemon-session-integration-test = mkDaemonSessionIntegrationTest {
+      name = "daemon-session-integration-test";
     };
 
-    "daemon-session-selected-integration-test${checkSuffix}" = mkDaemonSessionIntegrationTest {
-      name = "daemon-session-selected-integration-test${checkSuffix}";
+    daemon-session-selected-integration-test = mkDaemonSessionIntegrationTest {
+      name = "daemon-session-selected-integration-test";
       scenarioFilter = selectedScenarioFilter;
       repeatCount = selectedRepeatCount;
     };

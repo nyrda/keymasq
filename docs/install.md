@@ -37,6 +37,10 @@ systemctl --user enable --now keymasq-session
 
 ### Debian / Ubuntu / Linux Mint
 
+The package needs Python 3.13, so it supports Debian 13, Ubuntu 26.04, Linux
+Mint 27, and newer releases. On Ubuntu 24.04 and distros based on it, such as
+Linux Mint 22 and Zorin OS 18, use the AppImage instead.
+
 Add the Keymasq repository and install:
 
 ```bash
@@ -290,7 +294,7 @@ and permissions on your system.
 For a working manual install, make sure the following pieces exist on the
 system:
 
-- a Python 3.12+ environment containing Keymasq and its Python dependencies
+- a Python 3.13+ environment containing Keymasq and its Python dependencies
 - `uvloop` installed if you want the preferred async runtime for
   `keymasqd` and `keymasq-session`
 - GTK4 and libadwaita runtime libraries for the GUI

@@ -44,70 +44,11 @@
               || pkgs.lib.hasSuffix ".pyc" base
             );
         };
-      mkEvdevPackage =
-        pkgs: pythonPackages:
-        {
-          version,
-          hash,
-          pyproject ? true,
-        }:
-        pythonPackages.buildPythonPackage {
-          pname = "evdev";
-          inherit version;
-          format = if pyproject then "pyproject" else "setuptools";
-
-          src = pkgs.fetchPypi {
-            pname = "evdev";
-            inherit version hash;
-          };
-
-          patchPhase = ''
-            substituteInPlace setup.py \
-              --replace-fail /usr/include ${pkgs.linuxHeaders}/include
-          '';
-
-          build-system = lib.optionals pyproject [ pythonPackages.setuptools ];
-          nativeBuildInputs = lib.optionals (!pyproject) [ pythonPackages.setuptools ];
-          buildInputs = [ pkgs.linuxHeaders ];
-
-          doCheck = false;
-          pythonImportsCheck = [ "evdev" ];
-
-          meta = {
-            description = "Provides bindings to the generic input event interface in Linux";
-            homepage = "https://python-evdev.readthedocs.io/";
-            changelog = "https://github.com/gvalkov/python-evdev/blob/v${version}/docs/changelog.rst";
-            license = lib.licenses.bsd3;
-            platforms = lib.platforms.linux;
-          };
-        };
-      mkEvdevPackages =
-        pkgs: pythonPackages:
-        let
-          mkEvdev = mkEvdevPackage pkgs pythonPackages;
-        in
-        {
-          evdev161 = mkEvdev {
-            version = "1.6.1";
-            hash = "sha256-KZ24YozHOyN/wcxX08KUj6oHVuKli2GUtb+B3CCB8eM=";
-            pyproject = false;
-          };
-          evdev170 = mkEvdev {
-            version = "1.7.0";
-            hash = "sha256-lb0qHgxs4s16LsxubNlzb/eUs61ctU2B2MvC5BTQuHA=";
-          };
-        };
       mkPackage =
         pkgs:
-        { evdevPackage ? null }:
         let
           runtimePython = pkgs.python3;
           runtimePythonPackages = runtimePython.pkgs;
-          resolvedEvdevPackage =
-            if evdevPackage == null then
-              runtimePythonPackages.evdev
-            else
-              evdevPackage;
         in
         runtimePythonPackages.buildPythonPackage {
           pname = "keymasq";
@@ -154,7 +95,7 @@
           ];
 
           propagatedBuildInputs = with runtimePythonPackages; [
-            resolvedEvdevPackage
+            evdev
             tomli-w
             dbus-next
             uvloop
@@ -201,16 +142,9 @@
         system:
         let
           pkgs = mkPkgs system;
-          evdevPackages = mkEvdevPackages pkgs pkgs.python3.pkgs;
         in
         {
-          default = mkPackage pkgs { };
-          keymasq-evdev161 = mkPackage pkgs {
-            evdevPackage = evdevPackages.evdev161;
-          };
-          keymasq-evdev170 = mkPackage pkgs {
-            evdevPackage = evdevPackages.evdev170;
-          };
+          default = mkPackage pkgs;
         }
       );
       listenerVmMatrix =
@@ -235,34 +169,6 @@
           keymasqModule = self.nixosModules.default;
           source = mkCleanSrc pkgs;
         };
-      pytestVmEvdev161Checks =
-        let
-          pkgs = mkPkgs "x86_64-linux";
-          evdevPackages = mkEvdevPackages pkgs pkgs.python3.pkgs;
-        in
-        import ./nix/pytest-vm.nix {
-          inherit pkgs;
-          system = "x86_64-linux";
-          keymasqPackage = packagesFor.x86_64-linux.keymasq-evdev161;
-          keymasqModule = self.nixosModules.default;
-          source = mkCleanSrc pkgs;
-          checkName = "pytest-vm-evdev161";
-          evdevPackage = evdevPackages.evdev161;
-        };
-      pytestVmEvdev170Checks =
-        let
-          pkgs = mkPkgs "x86_64-linux";
-          evdevPackages = mkEvdevPackages pkgs pkgs.python3.pkgs;
-        in
-        import ./nix/pytest-vm.nix {
-          inherit pkgs;
-          system = "x86_64-linux";
-          keymasqPackage = packagesFor.x86_64-linux.keymasq-evdev170;
-          keymasqModule = self.nixosModules.default;
-          source = mkCleanSrc pkgs;
-          checkName = "pytest-vm-evdev170";
-          evdevPackage = evdevPackages.evdev170;
-        };
       daemonSessionIntegrationChecks =
         let
           pkgs = mkPkgs "x86_64-linux";
@@ -272,19 +178,6 @@
           system = "x86_64-linux";
           keymasqPackage = packagesFor.x86_64-linux.default;
           keymasqModule = self.nixosModules.default;
-        };
-      daemonSessionIntegrationEvdev161Checks =
-        let
-          pkgs = mkPkgs "x86_64-linux";
-          evdevPackages = mkEvdevPackages pkgs pkgs.python3.pkgs;
-        in
-        import ./nix/daemon-session-integration-test.nix {
-          inherit pkgs;
-          system = "x86_64-linux";
-          keymasqPackage = packagesFor.x86_64-linux.keymasq-evdev161;
-          keymasqModule = self.nixosModules.default;
-          checkSuffix = "-evdev161";
-          evdevPackage = evdevPackages.evdev161;
         };
       maskingRecoveryTest = import ./nix/masking-recovery-test.nix {
         pkgs = mkPkgs "x86_64-linux";
@@ -296,19 +189,6 @@
         keymasqPackage = packagesFor.x86_64-linux.default;
         keymasqModule = self.nixosModules.default;
       };
-      daemonSessionIntegrationEvdev170Checks =
-        let
-          pkgs = mkPkgs "x86_64-linux";
-          evdevPackages = mkEvdevPackages pkgs pkgs.python3.pkgs;
-        in
-        import ./nix/daemon-session-integration-test.nix {
-          inherit pkgs;
-          system = "x86_64-linux";
-          keymasqPackage = packagesFor.x86_64-linux.keymasq-evdev170;
-          keymasqModule = self.nixosModules.default;
-          checkSuffix = "-evdev170";
-          evdevPackage = evdevPackages.evdev170;
-        };
       appimageTestArtifact = builtins.getEnv "KEYMASQ_APPIMAGE_TEST_ARTIFACT";
       appimageIntegrationChecks =
         if appimageTestArtifact == "" then
@@ -364,11 +244,7 @@
         x86_64-linux =
           listenerVmMatrix.checks
           // pytestVmChecks.checks
-          // pytestVmEvdev161Checks.checks
-          // pytestVmEvdev170Checks.checks
           // daemonSessionIntegrationChecks.checks
-          // daemonSessionIntegrationEvdev161Checks.checks
-          // daemonSessionIntegrationEvdev170Checks.checks
           // {
             masking-recovery-test = maskingRecoveryTest;
             masking-behavior-test = maskingBehaviorTest;
@@ -568,29 +444,14 @@
         system:
         let
           pkgs = mkPkgs system;
-          # Workaround for upstream nixpkgs breakage (2026-09-16 lock):
-          # python312Packages.backrefs 6.2 runs its test suite as the
-          # install check (mk-python-derivation maps doCheck to
-          # doInstallCheck), and one test (TestExceptions.test_timeout)
-          # fails against regex 2026.7.11, so any env containing
-          # mkdocs-material fails to build. Skip backrefs' checks; it
-          # is docs-only and unrelated to keymasq code.
-          devPython = pkgs.python312.override {
-            packageOverrides = final: prev: {
-              backrefs = prev.backrefs.overridePythonAttrs (_: {
-                doCheck = false;
-              });
-            };
-          };
-          devPythonPackages = devPython.pkgs;
-          evdevPackages = mkEvdevPackages pkgs devPythonPackages;
+          # The oldest supported Python version.
+          devPython = pkgs.python313;
           mkTestPython =
-            evdevPackage:
             extraPackages:
             devPython.withPackages (
               ps: [
                 ps.dbus-next
-                evdevPackage
+                ps.evdev
                 ps.tomli-w
                 ps.uvloop
                 ps.xlib
@@ -600,69 +461,55 @@
                 ps.pytest-xdist
               ] ++ extraPackages
             );
-          mkCiShell =
-            evdevPackage:
-            pkgs.mkShell {
-              # Type macros read keyboard layouts through libxkbcommon; the
-              # dynamic loader cannot find Nix store libraries by name.
-              KEYMASQ_LIBXKBCOMMON_PATH = "${pkgs.libxkbcommon}/lib/libxkbcommon.so.0";
-              packages = [
-                (mkTestPython evdevPackage [ ])
-                pkgs.acl
-                pkgs.systemd
-                # The job sandbox test replaces /run, which holds the NixOS mount wrapper.
-                pkgs.util-linux
-              ];
-            };
-          mkCiGuiShell =
-            evdevPackage:
-            pkgs.mkShell {
-              # Point gdk-pixbuf at the librsvg loaders cache so SVG icons
-              # (Adwaita theme, GTK4 assets) render correctly inside the
-              # dev shell — matches what wrapGAppsHook4 does for the
-              # installed package.
-              GDK_PIXBUF_MODULE_FILE = "${pkgs.librsvg}/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache";
-              # Type macros read keyboard layouts through libxkbcommon; the
-              # dynamic loader cannot find Nix store libraries by name.
-              KEYMASQ_LIBXKBCOMMON_PATH = "${pkgs.libxkbcommon}/lib/libxkbcommon.so.0";
-
-              packages = [
-                (mkTestPython evdevPackage [ pkgs.python312Packages.pygobject3 ])
-                pkgs.acl
-                pkgs.systemd
-                # The job sandbox test replaces /run, which holds the NixOS mount wrapper.
-                pkgs.util-linux
-                pkgs.gobject-introspection
-                pkgs.gtk4
-                pkgs.libadwaita
-                pkgs.librsvg
-                pkgs.adwaita-icon-theme
-                pkgs.basedpyright
-                pkgs.hicolor-icon-theme
-                pkgs.stylelint
-                pkgs.xorgserver
-              ];
-            };
         in
         {
-          ci = mkCiShell devPythonPackages.evdev;
-
-          ci-evdev161 = mkCiShell evdevPackages.evdev161;
-
-          ci-evdev170 = mkCiShell evdevPackages.evdev170;
+          ci = pkgs.mkShell {
+            # Type macros read keyboard layouts through libxkbcommon; the
+            # dynamic loader cannot find Nix store libraries by name.
+            KEYMASQ_LIBXKBCOMMON_PATH = "${pkgs.libxkbcommon}/lib/libxkbcommon.so.0";
+            packages = [
+              (mkTestPython [ ])
+              pkgs.acl
+              pkgs.systemd
+              # The job sandbox test replaces /run, which holds the NixOS mount wrapper.
+              pkgs.util-linux
+            ];
+          };
 
           ci-typecheck = pkgs.mkShell {
             packages = [
-              (mkTestPython devPythonPackages.evdev [ pkgs.python312Packages.pygobject3 ])
+              (mkTestPython [ devPython.pkgs.pygobject3 ])
               pkgs.basedpyright
             ];
           };
 
-          ci-gui = mkCiGuiShell devPythonPackages.evdev;
+          ci-gui = pkgs.mkShell {
+            # Point gdk-pixbuf at the librsvg loaders cache so SVG icons
+            # (Adwaita theme, GTK4 assets) render correctly inside the
+            # dev shell — matches what wrapGAppsHook4 does for the
+            # installed package.
+            GDK_PIXBUF_MODULE_FILE = "${pkgs.librsvg}/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache";
+            # Type macros read keyboard layouts through libxkbcommon; the
+            # dynamic loader cannot find Nix store libraries by name.
+            KEYMASQ_LIBXKBCOMMON_PATH = "${pkgs.libxkbcommon}/lib/libxkbcommon.so.0";
 
-          ci-gui-evdev161 = mkCiGuiShell evdevPackages.evdev161;
-
-          ci-gui-evdev170 = mkCiGuiShell evdevPackages.evdev170;
+            packages = [
+              (mkTestPython [ devPython.pkgs.pygobject3 ])
+              pkgs.acl
+              pkgs.systemd
+              # The job sandbox test replaces /run, which holds the NixOS mount wrapper.
+              pkgs.util-linux
+              pkgs.gobject-introspection
+              pkgs.gtk4
+              pkgs.libadwaita
+              pkgs.librsvg
+              pkgs.adwaita-icon-theme
+              pkgs.basedpyright
+              pkgs.hicolor-icon-theme
+              pkgs.stylelint
+              pkgs.xorgserver
+            ];
+          };
 
           default = pkgs.mkShell {
             # Point gdk-pixbuf at the librsvg loaders cache so SVG icons
@@ -710,7 +557,7 @@
               pkgs.openssh
               pkgs.gnupg
               pkgs.rpm
-              pkgs.python312Packages.mypy
+              devPython.pkgs.mypy
               pkgs.ruff
               pkgs.basedpyright
               pkgs.stylelint

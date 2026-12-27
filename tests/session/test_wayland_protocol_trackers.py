@@ -148,7 +148,7 @@ def test_wayland_transport_display_error_raises_protocol_error() -> None:
 
 
 @contextmanager
-def _short_socket_path(name: str) -> Generator[Path, None, None]:
+def _short_socket_path(name: str) -> Generator[Path]:
     with tempfile.TemporaryDirectory(prefix="kmq-", dir="/tmp") as temp_dir:
         yield Path(temp_dir) / name
 

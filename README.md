@@ -98,7 +98,8 @@ yay -S keymasq
 ### Debian
 
 Also works on Ubuntu, Linux Mint, Pop!_OS, PikaOS, and other
-Debian/Ubuntu-based distros.
+Debian/Ubuntu-based distros. Needs Debian 13, Ubuntu 26.04, or newer. On older
+releases, use the [AppImage](#steamos--steam-deck).
 
 ```bash
 curl -fsSL https://repo.keymasq.tools/gpg-key.asc \

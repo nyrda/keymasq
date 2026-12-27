@@ -15,6 +15,12 @@
   including the bundled **Desktop mouse** gamepad preset. Applying fills only
   unbound and passthrough controls and reuses existing saved analog controls.
 
+### Changed
+
+- Keymasq now needs Python 3.13, so the Debian package no longer installs on
+  Ubuntu 24.04 and distros based on it, such as Linux Mint 22 and Zorin OS 18.
+  Existing installs there stay on 0.21.1. Use the AppImage for newer versions.
+
 ### Fixed
 
 - Fixed hardware masking failing on devices whose driver leaves one HID

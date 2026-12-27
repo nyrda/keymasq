@@ -1,4 +1,3 @@
-import inspect
 import logging
 import os
 import re
@@ -166,16 +165,6 @@ def create_uinput_with_permission_hint[T](context: str, create: Callable[[], T])
         raise
 
 
-def uinput_supports_max_effects(uinput_factory: Callable[..., object]) -> bool:
-    try:
-        parameters = inspect.signature(uinput_factory).parameters
-    except (TypeError, ValueError):
-        return True
-    return "max_effects" in parameters or any(
-        parameter.kind == inspect.Parameter.VAR_KEYWORD for parameter in parameters.values()
-    )
-
-
 def _test_uinput_enabled() -> bool:
     value = str(os.environ.get(TEST_UINPUT_ENV, "")).strip().lower()
     return value not in {"", "0", "false", "no"}
@@ -298,15 +287,6 @@ def _initialize_virtual_device_axes(
     uinput_dev.syn()
 
 
-def _synthetic_uinput_kwargs(
-    uinput_factory: Callable[..., object],
-    **kwargs: object,
-) -> dict[str, object]:
-    if uinput_supports_max_effects(uinput_factory):
-        kwargs["max_effects"] = 0
-    return kwargs
-
-
 def _create_synthetic_uinput(
     context: str,
     evdev_mod: _EvdevModule,
@@ -323,6 +303,7 @@ def _create_synthetic_uinput(
         "events": dict(events),
         "name": name,
         "phys": phys,
+        "max_effects": 0,
     }
     if vendor is not None and product is not None:
         kwargs["vendor"] = vendor
@@ -331,7 +312,6 @@ def _create_synthetic_uinput(
         kwargs["version"] = version
     if bustype is not None:
         kwargs["bustype"] = bustype
-    kwargs = _synthetic_uinput_kwargs(evdev_mod.UInput, **kwargs)
     return create_uinput_with_permission_hint(
         context,
         lambda: evdev_mod.UInput(**cast(Any, kwargs)),

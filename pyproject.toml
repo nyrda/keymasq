@@ -10,7 +10,7 @@ readme = "README.md"
 authors = [{ name = "nyrda", email = "nyrda@keymasq.tools" }]
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = ">=3.12"
+requires-python = ">=3.13"
 keywords = [
     "linux",
     "input",
@@ -28,14 +28,14 @@ classifiers = [
     "Intended Audience :: End Users/Desktop",
     "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Desktop Environment",
     "Topic :: System :: Hardware",
 ]
 dependencies = [
     "PyGObject>=3.42.0",
     "dbus-next>=0.2.3",
-    "evdev>=1.6.0",
+    "evdev>=1.7.0",
     "python-xlib>=0.33",
     "tomli-w>=1.0.0",
 ]
@@ -81,7 +81,7 @@ keymasq = ["gui/style.css", "gui/assets/*.svg", "presets/*.toml", "hardware_pres
 
 [tool.ruff]
 line-length = 100
-target-version = "py312"
+target-version = "py313"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "N", "UP", "B"]
@@ -105,7 +105,7 @@ include = [
 ]
 exclude = ["build", "pkg", "benchmarks/macro_replay_fidelity.py"]
 typeCheckingMode = "strict"
-pythonVersion = "3.12"
+pythonVersion = "3.13"
 pythonPlatform = "Linux"
 reportMissingTypeStubs = "none"
 reportUnknownMemberType = "none"

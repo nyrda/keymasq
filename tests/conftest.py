@@ -1,5 +1,4 @@
 import asyncio
-import inspect
 import shutil
 import tempfile
 from collections.abc import Generator
@@ -42,7 +41,7 @@ def _create_virtual_uinput(
         "vendor": vendor,
         "product": product,
     }
-    if max_effects is not None and "max_effects" in inspect.signature(evdev.UInput).parameters:
+    if max_effects is not None:
         kwargs["max_effects"] = max_effects
     try:
         device = evdev.UInput(**kwargs)
@@ -150,7 +149,7 @@ def temp_config_dir(isolate_keymasq_config_paths: Path) -> Path:
 
 
 @pytest.fixture
-def temp_socket_dir(tmp_path: Path) -> Generator[Path, None, None]:
+def temp_socket_dir(tmp_path: Path) -> Generator[Path]:
     # Keep the UNIX socket path short enough for Linux AF_UNIX limits in CI.
     with tempfile.TemporaryDirectory(prefix="keymasq-sock-") as temp_dir:
         run_dir = Path(temp_dir)

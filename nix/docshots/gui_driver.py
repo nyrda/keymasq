@@ -1663,6 +1663,7 @@ class DocshotRunner:
         if not dialog._initial_state_loaded:
             return True
         dialog._timeline._insertion_us = 250_000
+        dialog._timeline.queue_draw()
         dialog._present_timing_dialog()
         timing_dialog = dialog._timing_dialog
         if timing_dialog is not None:

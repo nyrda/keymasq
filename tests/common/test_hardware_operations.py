@@ -174,7 +174,9 @@ async def test_privileged_job_preserves_the_blocking_application(tmp_path, monke
     monkeypatch.setattr(client, "REQUESTS", directory)
     monkeypatch.setattr(operations, "REQUESTS", directory)
     monkeypatch.setattr(operations.pwd, "getpwnam", lambda _: SimpleNamespace(pw_uid=os.getuid()))
-    root = LinuxMaskBackend(runtime_dir=tmp_path / "run", state_dir=tmp_path / "state")
+    root = LinuxMaskBackend(
+        runtime_dir=tmp_path / "run", state_dir=tmp_path / "state", rules_dir=tmp_path / "rules"
+    )
 
     async def execute(*_):
         raise DeviceInUseError("123", "Wine")
@@ -599,7 +601,9 @@ async def test_watchdog_keeps_feeding_while_masking_waits_for_recovery(
 
 
 def _trigger_root(tmp_path):
-    root = LinuxMaskBackend(runtime_dir=tmp_path / "run", state_dir=tmp_path / "state")
+    root = LinuxMaskBackend(
+        runtime_dir=tmp_path / "run", state_dir=tmp_path / "state", rules_dir=tmp_path / "rules"
+    )
     root.prepare_directories()
     return root
 

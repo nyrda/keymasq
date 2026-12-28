@@ -265,7 +265,10 @@ def test_disabled_output_stays_selectable_and_is_labelled(monkeypatch):
     )
 
     config = VirtualDeviceConfig(
-        devices=(VirtualDeviceInstance("pad", "xbox-360", name="Pad", enabled=False),)
+        devices=(
+            VirtualDeviceInstance("pad", "xbox-360", name="Pad", enabled=False),
+            VirtualDeviceInstance("virtual-gamepad-spare", "xbox-360", name="Spare", enabled=False),
+        )
     )
     for module in (controller_output, default_output):
         monkeypatch.setattr(module, "virtual_gamepad_count", lambda: 0)
@@ -277,6 +280,8 @@ def test_disabled_output_stays_selectable_and_is_labelled(monkeypatch):
     group = controller_output.ControllerOutputGroup("pad")
     assert group.output_id == "pad"
     assert group.row.get_selected_item().get_string() == "Pad (disabled)"
+    group.row.set_selected(group._ids.index("virtual-gamepad-spare"))
+    assert group.row.get_selected_item().get_string() == "Spare (disabled)"
 
     choices = dict(gamepad_output_choices_for("pad", 0, [], config))
     assert choices["pad"].endswith("(pad) (disabled)")

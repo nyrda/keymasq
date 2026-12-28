@@ -113,6 +113,54 @@ async def test_concurrent_switches_keep_both_changes(switch_manager) -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("other", ["set_virtual_gamepads", "set_settings", "sync"])
+async def test_switch_during_another_update_reaches_the_daemon_last(switch_manager, other) -> None:
+    started = asyncio.Event()
+    release = asyncio.Event()
+    applied = []
+
+    async def send(command, **_kwargs):
+        applied.append((command.data["count"], command.data["virtual_devices"]))
+        if not started.is_set():
+            started.set()
+            await release.wait()
+        return Response(status="ok", data={"count": command.data["count"]})
+
+    switch_manager.client.send_command = send
+    first = asyncio.create_task(_switch(switch_manager, "one", enabled=False))
+    await started.wait()
+    second = asyncio.create_task(
+        switch_manager._sync_virtual_gamepads_to_daemon()
+        if other == "sync"
+        else switch_manager._handle_session_request(
+            {"command": other, "count": 3, "virtual_gamepad_count": 3},
+            PeerCredentials(pid=1, uid=1000, gid=1000),
+            object(),
+        )
+    )
+    for _ in range(5):
+        await asyncio.sleep(0)
+    release.set()
+    await asyncio.gather(first, second)
+
+    count, config = applied[-1]
+    assert count == switch_manager.virtual_gamepad_count == (1 if other == "sync" else 3)
+    assert config_from_json(config) == switch_manager.virtual_device_config
+    assert not switch_manager.virtual_device_config.devices[0].enabled
+
+
+@pytest.mark.asyncio
+async def test_switch_without_daemon_saves_and_warns(switch_manager) -> None:
+    from keymasq.session.virtual_devices import load_virtual_device_config
+
+    switch_manager.connected = False
+    result = await _switch(switch_manager, "one", enabled=False)
+    assert result["status"] == "ok"
+    assert "not connected" in str(result["warning"])
+    assert not load_virtual_device_config().devices[0].enabled
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("output_id", "fields", "message"),
     [

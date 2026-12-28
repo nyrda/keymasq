@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from dataclasses import replace
 from types import SimpleNamespace
@@ -11,8 +12,10 @@ from keymasq.common.virtual_device_templates import (
     LOGITECH_EXTREME_3D_TEMPLATE,
     VirtualDeviceConfig,
     VirtualDeviceInstance,
+    config_to_json,
     resolve_virtual_devices,
 )
+from keymasq.keymasqd.device_manager import DeviceManager
 from keymasq.keymasqd.runtime import outputs
 from keymasq.keymasqd.runtime.virtual_gamepads import GamepadOutputRouter
 
@@ -130,3 +133,27 @@ def test_only_unconfigured_outputs_warn_about_dropped_output(caplog):
         assert not caplog.records
         assert router.resolve(state, {}, "missing") is None
         assert "missing" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_overlapping_off_and_on_requests_end_with_the_output_present(monkeypatch):
+    manager = DeviceManager()
+    manager.output_state.initialized = True
+    monkeypatch.setattr(outputs, "create_virtual_device", Mock(side_effect=lambda *_: Mock()))
+
+    def request(enabled):
+        config = VirtualDeviceConfig(
+            devices=(
+                VirtualDeviceInstance("pad", LOGITECH_EXTREME_3D_TEMPLATE.id, enabled=enabled),
+            )
+        )
+        return manager.set_virtual_gamepads(0, config_to_json(config))
+
+    await request(True)
+    async with manager._op_lock:
+        off = asyncio.create_task(request(False))
+        on = asyncio.create_task(request(True))
+        await asyncio.sleep(0)
+    await asyncio.gather(off, on)
+
+    assert set(manager.output_state.virtual_gamepad_uinputs) == {"pad"}

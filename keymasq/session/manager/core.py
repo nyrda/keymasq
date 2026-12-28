@@ -96,7 +96,9 @@ class SessionManager(SessionServerMixin, ConfigWatcherMixin, DaemonConnectionMix
                 layout_error,
             )
         self.virtual_device_config = load_virtual_device_config()
-        self.virtual_device_config_lock = asyncio.Lock()
+        # Every request to the daemon carries both the count and the device config.
+        # One writer at a time keeps a request from sending the other's old value.
+        self.virtual_output_lock = asyncio.Lock()
         self.action_handler: ActionHandler | None = None
         self.running = False
         self._shutdown_event = asyncio.Event()
@@ -327,7 +329,8 @@ class SessionManager(SessionServerMixin, ConfigWatcherMixin, DaemonConnectionMix
             self.reload_pending = False
 
         try:
-            await asyncio.to_thread(self.reload_config_from_disk)
+            async with self.virtual_output_lock:
+                await asyncio.to_thread(self.reload_config_from_disk)
         except Exception as exc:
             log.exception("Failed to reload user config from disk; keeping previous active config")
             self.send_notification(

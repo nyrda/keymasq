@@ -116,7 +116,8 @@ keymasq virtual-devices count 2
 | `count [0-4]` | Show or set the number of standard virtual gamepads |
 
 Changes apply immediately and persist across restarts. `enable` returns after
-the virtual device exists, so you can run it right before starting a game. The
+the virtual device exists, so you can run it right before starting a game. If
+`keymasqd` is not connected, the command saves the change and prints a warning. The
 standard `virtual-gamepad-N` outputs have no individual switch. Use `count` for
 them. See [Switching an output off](gamepad.md#switching-an-output-off).
 

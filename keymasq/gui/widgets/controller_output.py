@@ -9,6 +9,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, GObject, Gtk, Pango  # pyright: ignore[reportAttributeAccessIssue]
 
 from keymasq.common.virtual_device_templates import ResolvedVirtualDevice, resolve_virtual_devices
+from keymasq.common.virtual_devices import is_virtual_gamepad_output_id
 from keymasq.gui.session_client import GuiTaskResult, run_gui_task
 from keymasq.gui.widgets.gamepad_output_choices import virtual_device_config, virtual_gamepad_count
 
@@ -98,7 +99,7 @@ class ControllerOutputGroup(Adw.PreferencesGroup):
             (
                 device.output_id,
                 f"Virtual Gamepad {device.output_id.removeprefix('virtual-gamepad-')}"
-                if device.output_id.startswith("virtual-gamepad-")
+                if is_virtual_gamepad_output_id(device.output_id)
                 else f"{device.name}{'' if device.enabled else ' (disabled)'}",
             )
             for device in devices

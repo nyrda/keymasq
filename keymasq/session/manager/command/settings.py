@@ -36,6 +36,8 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("keymasq-session")
 
+DAEMON_PENDING_WARNING = "keymasqd is not connected. The change applies when it connects."
+
 
 def _warn_persistence_failed(
     manager: "SessionManager",
@@ -75,7 +77,14 @@ async def handle_virtual_gamepad_commands(
         }
     if command != "set_virtual_gamepads":
         return None
+    async with manager.virtual_output_lock:
+        return await _set_virtual_gamepads(manager, request)
 
+
+async def _set_virtual_gamepads(
+    manager: "SessionManager",
+    request: JsonObject,
+) -> JsonObject:
     count = clamp_virtual_gamepad_count(
         coerce_int(request.get("count"), manager.virtual_gamepad_count)
     )
@@ -112,6 +121,8 @@ async def handle_virtual_gamepad_commands(
         "min_count": MIN_VIRTUAL_GAMEPADS,
         "max_count": MAX_VIRTUAL_GAMEPADS,
     }
+    if not manager.connected:
+        payload["warning"] = DAEMON_PENDING_WARNING
     if persistence_warning:
         payload["persisted"] = False
         payload["warning"] = persistence_warning
@@ -127,7 +138,14 @@ async def handle_settings_commands(
         return _settings_payload(manager)
     if command != "set_settings":
         return None
+    async with manager.virtual_output_lock:
+        return await _set_settings(manager, request)
 
+
+async def _set_settings(
+    manager: "SessionManager",
+    request: JsonObject,
+) -> JsonObject:
     count = clamp_virtual_gamepad_count(
         coerce_int(
             request.get("virtual_gamepad_count"),
@@ -233,7 +251,7 @@ async def _set_virtual_devices(
         config = config_from_json(request.get("config", {}))
     except VirtualDeviceConfigError as exc:
         return {"status": "error", "message": str(exc)}
-    async with manager.virtual_device_config_lock:
+    async with manager.virtual_output_lock:
         return await _apply_virtual_device_config(manager, config)
 
 
@@ -251,7 +269,7 @@ async def _set_virtual_device_enabled(
             "status": "error",
             "message": f"{output_id} is a standard virtual gamepad. Change the count instead.",
         }
-    async with manager.virtual_device_config_lock:
+    async with manager.virtual_output_lock:
         config = manager.virtual_device_config
         current = next((item for item in config.devices if item.output_id == output_id), None)
         if current is None:
@@ -303,6 +321,8 @@ async def _apply_virtual_device_config(
         persistence_warning = _warn_persistence_failed(manager)
     manager.virtual_device_config = config
     payload = _virtual_devices_payload(manager)
+    if not manager.connected:
+        payload["warning"] = DAEMON_PENDING_WARNING
     if persistence_warning:
         payload["persisted"] = False
         payload["warning"] = persistence_warning

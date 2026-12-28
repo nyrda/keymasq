@@ -24,7 +24,7 @@ COMMON_METADATA = {
         "python>=3.13",
         "python-evdev>=1.7.0",
         "python-tomli-w>=1.0.0",
-        "python-dbus-next>=0.2.3",
+        "python-dbus-fast>=2.44.1",
         "python-uvloop",
         "python-xlib>=0.33",
         "python-gobject>=3.42.0",

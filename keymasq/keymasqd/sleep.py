@@ -7,8 +7,8 @@ import os
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from dbus_next.aio.message_bus import MessageBus
-from dbus_next.constants import BusType
+from dbus_fast.aio.message_bus import MessageBus
+from dbus_fast.constants import BusType
 
 log = logging.getLogger("keymasqd.sleep")
 

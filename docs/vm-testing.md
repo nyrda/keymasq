@@ -29,6 +29,10 @@ List every integration shortcut with `./scripts/integration.sh --help`.
 `./scripts/integration.sh all` runs the daemon/session suite, both masking suites,
 and the full listener matrix. Run all VM suites on a Linux host with KVM acceleration.
 
+The suites run Keymasq on the default Python version in nixpkgs. Add
+`--python 3.15` to run them on another supported version. The AppImage and
+screenshot gates have no such option.
+
 ## Which suites apply to which change
 
 | Change category | Typical paths | Required manual gate |
@@ -42,6 +46,7 @@ and the full listener matrix. Run all VM suites on a Linux host with KVM acceler
 | Shared code, IPC, models | `keymasq/common/**` | `daemon-session` and the full `listeners` matrix |
 | GUI and assets | `keymasq/gui/**`, `assets/**` | `scripts/check-doc-screenshots`, or include the regenerated screenshots in the PR |
 | GNOME Shell extension | `gnome-extension/**` | `gnome-bridge` and `gnome` |
+| Supported Python versions, Python dependencies | `pyproject.toml`, `flake.nix`, `flake.lock` | `all`, and `all --python <version>` for the newest supported version |
 | Nix/VM infrastructure | `flake.nix`, `flake.lock`, `nix/**` | `daemon-session` and the full `listeners` matrix |
 | Services, udev, packaging payload | `systemd/**`, `udev/**`, `sysusers.d/**`, `tmpfiles.d/**`, `polkit/**`, and packaged copies of these payloads (for example `packaging/appimage/assets/**`) | `daemon-session` |
 | AppImage Brotway payload, runtime, or test harness | `packaging/appimage/**` Brotway artifact, dependency collection, launcher, installer/runtime layout, or GUI startup integration. Also `nix/appimage-brotway-integration-test.nix`, `nix/appimage-brotway-integration-test/**`, `nix/appimage-deck-node.nix`, and `scripts/test-appimage-brotway` | Build the candidate AppImage and run `scripts/test-appimage-brotway <artifact>` |

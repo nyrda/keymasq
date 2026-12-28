@@ -64,6 +64,8 @@ EOF
 Options:
   -s, --scenario NAME[,NAME]  Run selected daemon-session scenario keys
   -r, --repeat N              Repeat selected integration checks N times
+  -p, --python VERSION        Run Keymasq on this Python version, such as 3.15
+                              (default: the default version in nixpkgs)
 
 Examples:
   ./scripts/integration.sh cosmic
@@ -72,6 +74,7 @@ Examples:
   ./scripts/integration.sh --scenario profile-lifetime-direct-actions --repeat 10
   ./scripts/integration.sh cosmic --repeat 3
   ./scripts/integration.sh listeners
+  ./scripts/integration.sh all --python 3.15
 
 Use path: flake references so newly added or uncommitted VM files are included.
 EOF
@@ -139,6 +142,16 @@ set_repeat_count() {
   repeat_count="$value"
 }
 
+set_python_version() {
+  local value="$1"
+  if [[ ! "$value" =~ ^3\.[0-9]+$ ]]; then
+    echo "Invalid Python version: $value" >&2
+    echo "Use a version such as: 3.15" >&2
+    exit 1
+  fi
+  python_version="$value"
+}
+
 run_check() {
   local target="$1"
   shift
@@ -178,6 +191,7 @@ fi
 
 scenario_filter=""
 repeat_count=""
+python_version=""
 raw_tests=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -206,6 +220,17 @@ while [[ $# -gt 0 ]]; do
       ;;
     --repeat=*)
       set_repeat_count "${1#*=}"
+      ;;
+    -p|--python)
+      if [[ $# -lt 2 ]]; then
+        echo "Missing value for $1" >&2
+        exit 1
+      fi
+      shift
+      set_python_version "$1"
+      ;;
+    --python=*)
+      set_python_version "${1#*=}"
       ;;
     *)
       raw_tests+=("$1")
@@ -265,6 +290,9 @@ for index in "${!resolved_tests[@]}"; do
   fi
 
   target="path:.#checks.${SYSTEM}.${check_name}"
+  if [[ -n "$python_version" ]]; then
+    target="path:.#legacyPackages.${SYSTEM}.integrationChecks.python${python_version//./}.${check_name}"
+  fi
   if [[ "$selected_daemon_check" == "1" ]]; then
     echo "integration: ${test} scenarios=${scenario_filter:-all} repeat=${run_count} -> ${target}"
     (

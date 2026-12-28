@@ -1,9 +1,9 @@
-{ pkgs, keymasqPackage, keymasqModule }:
+{ pkgs, python, keymasqPackage, keymasqModule }:
 
 let
-  testPython = pkgs.python3.withPackages (ps: [ ps.evdev ]);
+  testPython = python.withPackages (ps: [ ps.evdev ]);
   control = ./masking-recovery-test/control.py;
-  pythonPath = "${keymasqPackage}/${pkgs.python3.sitePackages}:${./daemon-session-integration-test}:${./masking-recovery-test}";
+  pythonPath = "${keymasqPackage}/${python.sitePackages}:${./daemon-session-integration-test}:${./masking-recovery-test}";
 in
 {
   inherit testPython control pythonPath;

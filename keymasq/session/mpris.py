@@ -7,10 +7,10 @@ from collections.abc import Coroutine
 from dataclasses import dataclass, field
 from typing import Any, cast
 
-from dbus_next.constants import MessageType
-from dbus_next.errors import AuthError, DBusError, InvalidAddressError
-from dbus_next.message import Message
-from dbus_next.signature import Variant
+from dbus_fast.constants import MessageType
+from dbus_fast.errors import AuthError, DBusError, InvalidAddressError
+from dbus_fast.message import Message
+from dbus_fast.signature import Variant
 
 from keymasq.common.model.actions import (
     MPRIS_COMMAND_NEXT,

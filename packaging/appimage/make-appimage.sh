@@ -267,7 +267,7 @@ require_python_modules() {
   "$PYTHON_EXE" - <<'PY'
 import build
 import cairo
-import dbus_next
+import dbus_fast
 import evdev
 import gi
 import installer

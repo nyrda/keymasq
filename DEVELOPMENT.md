@@ -172,6 +172,9 @@ refactor.
 
 The dev shell uses Python 3.13, the oldest supported version. The Nix package and
 the VM suites use the default Python version in nixpkgs.
+CI also runs the tests on the newest supported version, in the `ci-newest-python`
+and `ci-gui-newest-python` shells. Run the non-GUI tests there with
+`nix develop .#ci-newest-python -c pytest tests --ignore=tests/gui -m "not gui"`.
 
 Test modules live under `tests/common/`, `tests/keymasqd/`, `tests/session/`, or
 `tests/gui/`. Pytest assigns each test its directory's category. Keep shared
@@ -216,10 +219,11 @@ Use the integration helper from the repository root:
 ./scripts/integration.sh daemon-session
 ./scripts/integration.sh daemon-session --scenario hotplug-replug
 ./scripts/integration.sh masking-recovery --repeat 3
+./scripts/integration.sh all --python 3.15
 ```
 
-`--scenario` runs selected daemon/session scenarios and `--repeat` repeats the
-selected checks. List the available shortcuts with:
+`--scenario` runs selected daemon/session scenarios, `--repeat` repeats the
+selected checks, and `--python` runs Keymasq on another supported Python version. List the available shortcuts with:
 
 ```bash
 ./scripts/integration.sh --help

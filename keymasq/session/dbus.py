@@ -4,10 +4,10 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any
 
-from dbus_next.aio.message_bus import MessageBus
-from dbus_next.constants import MessageType
-from dbus_next.errors import AuthError, DBusError, InterfaceNotFoundError, InvalidAddressError
-from dbus_next.message import Message
+from dbus_fast.aio.message_bus import MessageBus
+from dbus_fast.constants import MessageType
+from dbus_fast.errors import AuthError, DBusError, InterfaceNotFoundError, InvalidAddressError
+from dbus_fast.message import Message
 
 DBUS_SERVICE = "org.freedesktop.DBus"
 DBUS_PATH = "/org/freedesktop/DBus"
@@ -99,8 +99,6 @@ class SessionDBus:
         except Exception:
             await self.disconnect()
             raise
-        if reply is None:
-            raise RuntimeError("notification delivery failed")
         if reply.message_type == MessageType.ERROR:
             err = str(reply.body[0]) if reply.body else "notification delivery failed"
             raise RuntimeError(err)

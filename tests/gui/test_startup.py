@@ -38,7 +38,7 @@ def test_gui_does_not_import_session_listeners_or_the_daemon() -> None:
         check=True,
     )
 
-    packages = ("keymasq.keymasqd", "keymasq.session.listeners", "Xlib", "dbus_next")
+    packages = ("keymasq.keymasqd", "keymasq.session.listeners", "Xlib", "dbus_fast")
     assert "keymasq.gui.application" in result.stdout.splitlines()
     assert [
         name

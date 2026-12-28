@@ -86,6 +86,8 @@ evdev_code = 2
 - `hardware_id`: optional explicit config/profile key, usually for duplicates
   such as `046d:c08b@2`; the vendor/product prefix must match
 - `image`: optional image filename
+- `connect_macro` / `disconnect_macro`: optional saved macro names, see below
+- `disconnect_delay_s`: 0 to 3600 whole seconds, default 10
 
 `[hardware.evdev].devices` entries:
 
@@ -175,6 +177,24 @@ Detection paths:
 - Keymasq's own uinput outputs have a `phys` starting with `keymasq/` and are
   never matched or listed as hardware; other uinput devices (including the
   python-evdev default `py-evdev-uinput`) are treated as ordinary hardware
+
+## Connection macros
+
+```toml
+[hardware]
+connect_macro = "pad_on"
+disconnect_macro = "pad_off"
+disconnect_delay_s = 10
+```
+
+Each plays once per physical device, not per interface, and needs no mappings or
+active profile. The disconnect macro plays after the device was gone for the
+delay (at least about 2 seconds). If it returns sooner, neither plays. A device
+already connected when `keymasq-session` starts plays the connect macro. Config
+reloads, `keymasqd` restarts, grabs, hiding, and masking play nothing. Use an
+`exec_async` macro event to run a command (see agents/macros.txt). Profile events
+are allowed, unlike in profile activation macros. Identical models take the first
+free hardware ID in the order they connect, so `@2` is not a fixed device.
 
 ## Mapping source IDs
 

@@ -37,6 +37,7 @@ from keymasq.session.virtual_devices import load_virtual_device_config
 
 from . import compositor, events, recording_device_selection
 from .common import JsonObject
+from .device_macros import DeviceMacros
 from .playback import PlaybackRequests
 from .profile import application, coordinator, runtime_state
 from .profile.lifecycle_macros import LifecycleMacros
@@ -132,6 +133,7 @@ class SessionManager(SessionServerMixin, ConfigWatcherMixin, DaemonConnectionMix
         ] = {}
         self.playback_requests = PlaybackRequests(self)
         self.lifecycle_macros = LifecycleMacros(self)
+        self.device_macros = DeviceMacros(self)
         self.capture_state = CaptureRuntimeState()
 
         self.exec_state = ExecRuntimeState()
@@ -233,6 +235,7 @@ class SessionManager(SessionServerMixin, ConfigWatcherMixin, DaemonConnectionMix
                 await topology_task
             self.profile_state.topology_refresh_task = None
 
+        self.device_macros.reset()
         await self.lifecycle_macros.stop()
 
         save_task = self.recording_state.settings_save_task
@@ -368,6 +371,7 @@ class SessionManager(SessionServerMixin, ConfigWatcherMixin, DaemonConnectionMix
             self.reload_force_requested = False
             runtime_state.invalidate_runtime_payload_signatures(self)
             await coordinator.reevaluate_profiles(self, reason="config reload")
+        await self.device_macros.sync_watch()
         return True
 
     async def on_window_change(

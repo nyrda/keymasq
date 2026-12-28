@@ -5,6 +5,9 @@ from dataclasses import dataclass, field
 from keymasq.common.model.core import DeviceType
 from keymasq.common.model.motion import MotionSensorDefinition
 
+DEFAULT_DISCONNECT_DELAY_S = 10
+MAX_DISCONNECT_DELAY_S = 3600
+
 
 @dataclass
 class EvdevDevice:
@@ -80,6 +83,9 @@ class HardwareConfig:
     input_sources: list[NativeInputSource] = field(default_factory=list)
     default_output: str = "passthrough"
     masking_devices: list[str] = field(default_factory=list)
+    connect_macro_name: str | None = None
+    disconnect_macro_name: str | None = None
+    disconnect_delay_s: int = DEFAULT_DISCONNECT_DELAY_S
 
     @property
     def hardware_id(self) -> str:

@@ -154,6 +154,7 @@ async def topology_watch_loop(
     try:
         while True:
             await asyncio_mod.sleep(state.poll_s)
+            rescanned = False
             try:
                 fingerprint = (
                     await asyncio_mod.to_thread(fingerprint_fn)
@@ -174,6 +175,7 @@ async def topology_watch_loop(
                         deps=deps,
                         previous=state.live_snapshot,
                     )
+                    rescanned = True
                     # A change during the scan or a failed probe needs another scan.
                     if (
                         fingerprint_fn is not None
@@ -186,6 +188,13 @@ async def topology_watch_loop(
             except Exception as exc:
                 log.exception("Topology scan failed: %s", exc)
                 continue
+
+            try:
+                await manager.device_presence.update(snapshot, rescanned=rescanned)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                log.exception("Failed to update connected devices")
 
             if manager.topology_state.wake_reconcile_pending:
                 task = manager.topology_state.reconcile_task

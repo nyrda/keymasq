@@ -18,6 +18,9 @@
   virtual device off without losing its configuration or mappings.
 - Added `keymasq virtual-devices` to list, enable, disable, and toggle custom
   virtual devices and to set the number of standard virtual gamepads.
+- Added **Connect Macro** and **Disconnect Macro** to Hardware Settings. They play
+  a saved macro when a device connects or has been gone for a set delay, for
+  example to run a command that turns a virtual gamepad on and off.
 
 ### Changed
 

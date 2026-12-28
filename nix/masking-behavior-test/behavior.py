@@ -246,6 +246,87 @@ def reconnect():
     restored()
 
 
+def connection_macros():
+    """Masking rebinds both identical controllers, but only a real unplug may count."""
+    normal = ScenarioContext()
+    log = normal.config_dir / "connection-macros.log"
+    settle_s = 6
+    macros = []
+    files = []
+
+    def expect(expected, *, wait=0):
+        time.sleep(wait)
+        return wait_for(
+            f"connection macros {expected}",
+            lambda: log.read_text().split() if log.exists() else [],
+            lambda played: played == expected,
+        )
+
+    for number, hardware_id in enumerate(("2dc8:6012", "2dc8:6012@2"), start=1):
+        for transition in ("connect", "disconnect"):
+            name = f"mask-{transition}-{number}"
+            macros.append(name)
+            normal.create_macro_named(
+                name,
+                [
+                    {
+                        "device_type": "macro",
+                        "type": 0,
+                        "code": 0,
+                        "value": 0,
+                        "t_us": 0,
+                        "macro_action": "exec_async",
+                        "command": f"echo {transition}-{number} >> '{log}'",
+                    }
+                ],
+            )
+        path = normal.config_dir / "hardware" / f"mask-connection-{number}.toml"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f'''[hardware]
+name = "Connection {number}"
+vendor_id = "2dc8"
+product_id = "6012"
+hardware_id = "{hardware_id}"
+connect_macro = "mask-connect-{number}"
+disconnect_macro = "mask-disconnect-{number}"
+disconnect_delay_s = 0
+[hardware.evdev]
+devices = [{{ path = "keymasq:2dc8:6012", type = "gamepad", id = "gamepad" }}]
+[hardware.layout]
+buttons = []
+''')
+        files.append(path)
+    normal.request({"command": "reload"}, timeout=30)
+    expect([], wait=settle_s)
+    with gui_client() as ctx:
+        for name in NAMES:
+            keep(ctx, trial(ctx, name), persist=True)
+        expect([], wait=settle_s)
+        off(ctx, NAMES[1])
+        expect([], wait=settle_s)
+        fixture.request("disconnect")
+        played = wait_for(
+            "one disconnect macro",
+            lambda: log.read_text().split() if log.exists() else [],
+            bool,
+        )
+        assert played in (["disconnect-1"], ["disconnect-2"]), played
+        fixture.request("connect")
+        played.append(played[0].removeprefix("dis"))
+        expect(played)
+        wait_state(ctx, devices()[NAMES[0]].identity, "masked")
+        expect(played, wait=settle_s)
+        ctx.request({"command": "restore_hardware", "persist": False})
+        expect(played, wait=settle_s)
+    for path in files:
+        path.unlink()
+    normal.request({"command": "reload"}, timeout=30)
+    for name in macros:
+        normal.request({"command": "delete_macro", "name": name}, ok=False)
+    log.unlink(missing_ok=True)
+    restored()
+
+
 def write_mapping(
     ctx, *, hardware_id, path, source, kind, profile, target, priority=100, action="keyboard"
 ):
@@ -467,6 +548,7 @@ COMMANDS = {
     "off": assert_off,
     "multiple": multiple_masks,
     "reconnect": reconnect,
+    "connection-macros": connection_macros,
     "remapping": remapping,
     "tokens": rejected_tokens,
     "saved-on": saved_on,

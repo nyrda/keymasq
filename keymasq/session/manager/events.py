@@ -265,6 +265,10 @@ async def handle_event(
         await on_device_disconnected(manager, data)
         return
 
+    if event_type == CommandType.DEVICE_PRESENCE:
+        manager.device_macros.on_presence(data)
+        return
+
     if event_type == CommandType.DEVICE_GRAB_STATUS:
         handle_device_grab_status_event(manager, data)
         return

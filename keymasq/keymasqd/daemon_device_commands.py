@@ -43,6 +43,8 @@ class _DeviceCommandManager(Protocol):
 
     async def device_runtime_status(self) -> JsonObject: ...
 
+    async def watch_device_presence(self, devices: object) -> JsonObject: ...
+
     async def set_diagnostics(
         self,
         enabled: bool,
@@ -159,6 +161,9 @@ async def handle_device_command(
 
     if command_type == CommandType.DEVICE_RUNTIME_STATUS:
         return await daemon.device_manager.device_runtime_status()
+
+    if command_type == CommandType.WATCH_DEVICE_PRESENCE:
+        return await daemon.device_manager.watch_device_presence(data.get("devices"))
 
     if command_type == CommandType.CURSOR_POSITION_RESPONSE:
         return daemon.device_manager.handle_cursor_position_response(data)

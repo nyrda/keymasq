@@ -384,6 +384,9 @@ The gap gives the first command time to take the lock. Limits to keep in mind:
   with the macro for the opposite change. Stopping all macros also drops queued
   ones.
 
+To run a command when a device connects or disconnects instead, see
+[Connection macros](hardware.md#connection-macros).
+
 ## GUI behavior
 
 In the GUI:

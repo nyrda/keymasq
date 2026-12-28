@@ -91,6 +91,10 @@ class DeviceCache:
     _devices: dict[str, CachedDeviceInfo] = field(default_factory=dict)
     _complete: bool = False
 
+    @classmethod
+    def of(cls, devices: Iterable[CachedDeviceInfo]) -> "DeviceCache":
+        return cls(_devices={device.path: device for device in devices}, _complete=True)
+
     def refresh_sync(
         self,
         *,

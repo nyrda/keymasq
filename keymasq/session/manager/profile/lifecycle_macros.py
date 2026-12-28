@@ -1,4 +1,4 @@
-"""Paced dispatch of profile activation and deactivation macros."""
+"""Paced dispatch of the macros that profile and device transitions start."""
 
 import asyncio
 import logging
@@ -19,18 +19,23 @@ log = logging.getLogger("keymasq-session")
 LIFECYCLE_MACRO_GAP_S = 0.1
 
 
+type LifecycleOwner = Literal["profile", "device"]
+type LifecycleTransition = Literal["activation", "deactivation", "connect", "disconnect"]
+
+
 @dataclass(frozen=True, slots=True)
 class LifecycleMacro:
-    profile_name: str
+    owner: LifecycleOwner
+    owner_name: str
     macro_name: str
-    transition: Literal["activation", "deactivation"]
+    transition: LifecycleTransition
 
 
 class LifecycleMacros:
-    """Start transition macros in switch order without delaying the switch.
+    """Start transition macros in order without delaying the transition.
 
-    A profile has at most one queued macro: switching back before it starts
-    withdraws it, so the queue cannot grow or replay outdated transitions.
+    A profile or device has at most one queued macro: switching back before it
+    starts withdraws it, so the queue cannot grow or replay outdated transitions.
     """
 
     def __init__(self, manager: "SessionManager") -> None:
@@ -54,11 +59,24 @@ class LifecycleMacros:
             if name not in self._active_names:
                 profile = self.manager.profiles.get_profile(name)
                 macro_name = profile.config.deactivation_macro_name if profile else None
-                self._enqueue(name, macro_name, "deactivation")
+                self._enqueue("profile", name, macro_name, "deactivation")
         for profile in active_profiles:
             if profile.name not in old_names:
-                self._enqueue(profile.name, profile.activation_macro_name, "activation")
+                self._enqueue("profile", profile.name, profile.activation_macro_name, "activation")
+        self._start_queue()
 
+    def device_transition(
+        self,
+        hardware_id: str,
+        macro_name: str | None,
+        transition: Literal["connect", "disconnect"],
+    ) -> None:
+        if self._stopped or not self.manager.connected:
+            return
+        self._enqueue("device", hardware_id, macro_name, transition)
+        self._start_queue()
+
+    def _start_queue(self) -> None:
         if self._queue and (self._task is None or self._task.done()):
             self._task = asyncio.create_task(self._run(), name="keymasq-session:lifecycle-macros")
 
@@ -81,16 +99,17 @@ class LifecycleMacros:
 
     def _enqueue(
         self,
-        profile_name: str,
+        owner: LifecycleOwner,
+        owner_name: str,
         macro_name: str | None,
-        transition: Literal["activation", "deactivation"],
+        transition: LifecycleTransition,
     ) -> None:
         for queued in self._queue:
-            if queued.profile_name == profile_name:
+            if (queued.owner, queued.owner_name) == (owner, owner_name):
                 self._queue.remove(queued)
                 return
         if macro_name:
-            self._queue.append(LifecycleMacro(profile_name, macro_name, transition))
+            self._queue.append(LifecycleMacro(owner, owner_name, macro_name, transition))
 
     async def _run(self) -> None:
         loop = asyncio.get_running_loop()
@@ -113,32 +132,40 @@ class LifecycleMacros:
             result = await self.manager.client.send_command(
                 Command(
                     command=CommandType.MACRO_PLAY_BY_NAME,
-                    data={"name": macro.macro_name, "allow_profile_actions": False},
+                    data={
+                        "name": macro.macro_name,
+                        # A profile switch must not start itself again. Profile
+                        # actions cannot connect a device, so there it is safe.
+                        "allow_profile_actions": macro.owner == "device",
+                    },
                 )
             )
         except OSError as exc:
             log.warning(
-                "Failed to play %s macro '%s' for profile '%s': %s",
+                "Failed to play %s macro '%s' for %s '%s': %s",
                 macro.transition,
                 macro.macro_name,
-                macro.profile_name,
+                macro.owner,
+                macro.owner_name,
                 exc,
             )
             return
         except Exception:
             log.exception(
-                "Unexpected failure playing %s macro '%s' for profile '%s'",
+                "Unexpected failure playing %s macro '%s' for %s '%s'",
                 macro.transition,
                 macro.macro_name,
-                macro.profile_name,
+                macro.owner,
+                macro.owner_name,
             )
             return
 
         if result.status != "ok":
             log.warning(
-                "Failed to play %s macro '%s' for profile '%s': %s",
+                "Failed to play %s macro '%s' for %s '%s': %s",
                 macro.transition,
                 macro.macro_name,
-                macro.profile_name,
+                macro.owner,
+                macro.owner_name,
                 result.error or result.data or "playback failed",
             )

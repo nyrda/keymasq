@@ -110,6 +110,8 @@ pkgs.testers.runNixOSTest {
             restart_and_check_off()
         with subtest("confirmed reconnect preserves identity and the other active mask"):
             check("reconnect")
+        with subtest("masking churn plays no connection macros, unplugging a masked controller does"):
+            check("connection-macros")
         with subtest("masked profile changes preserve press-release pairing and return to passthrough"):
             check("remapping")
         with subtest("wrong-device and stale tokens cannot mutate masks"):

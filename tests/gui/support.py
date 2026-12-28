@@ -109,3 +109,8 @@ __all__ = [
     "collect_widgets",
     "iter_widget_tree",
 ]
+
+
+def open_selector_tab(dialog, name):
+    dialog.stack.set_visible_child_name(name)
+    return dialog.stack.get_visible_child().get_child()

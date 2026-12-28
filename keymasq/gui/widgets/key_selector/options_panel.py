@@ -203,7 +203,7 @@ class MappingOptionsPanelMixin(RapidfireWarningMixin):
         row.set_halign(Gtk.Align.CENTER)
 
         self.repeat_rapidfire_check = Gtk.CheckButton(label="Rapidfire")
-        self.repeat_rapidfire_check.set_active(self._allow_rapidfire and self._rapidfire_enabled)
+        self.repeat_rapidfire_check.set_active(self._repeat_rapidfire_enabled)
         self.repeat_rapidfire_check.set_tooltip_text(REPEAT_RAPIDFIRE_TOOLTIP)
         self.repeat_rapidfire_check.connect("toggled", self._on_repeat_rapidfire_toggled)
         row.append(self.repeat_rapidfire_check)

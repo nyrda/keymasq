@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from functools import partial
 
 import gi
 
@@ -48,7 +49,7 @@ class CompositorActionDefinition:
 class CompositorActionPage:
     page_id: str
     title: str
-    widget: Gtk.Widget
+    build: Callable[[], Gtk.Widget]
 
 
 def build_compositor_dispatch_definition(
@@ -391,7 +392,8 @@ def build_compositor_action_pages_for_definitions(
             CompositorActionPage(
                 page_id=definition.page_id,
                 title=definition.title,
-                widget=_CompositorDispatchPage(
+                build=partial(
+                    _CompositorDispatchPage,
                     definition,
                     current_action,
                     on_selected,

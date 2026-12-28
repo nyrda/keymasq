@@ -5,6 +5,8 @@ from typing import cast
 
 import pytest
 
+from tests.gui.support import open_selector_tab
+
 gi = pytest.importorskip("gi")
 
 
@@ -1176,9 +1178,9 @@ def test_key_selector_type_tab_creates_macro_and_maps_it(monkeypatch):
 
     results = []
     dialog = KeySelectorDialog(Gtk.Box(), "Back")
-    dialog._type_layout_state._on_settings_changed({"keyboard_layout": "us"})
     dialog.connect("key-selected", lambda _dialog, action: results.append(action))
     dialog.stack.set_visible_child_name("type")
+    dialog._type_layout_state._on_settings_changed({"keyboard_layout": "us"})
     dialog.type_text_view.get_buffer().set_text("Hi")
     dialog.type_down_spin.set_value(5)
     dialog.type_pause_spin.set_value(7)
@@ -1223,8 +1225,8 @@ def test_key_selector_type_tab_allows_whitespace_only_text(monkeypatch):
     )
 
     dialog = KeySelectorDialog(Gtk.Box(), "Back")
-    dialog._type_layout_state._on_settings_changed({"keyboard_layout": "us"})
     dialog.stack.set_visible_child_name("type")
+    dialog._type_layout_state._on_settings_changed({"keyboard_layout": "us"})
     dialog.type_text_view.get_buffer().set_text(" ")
 
     assert dialog.map_btn.get_sensitive() is True
@@ -1381,9 +1383,9 @@ def test_key_selector_type_tab_preserves_macro_playback_options(monkeypatch):
             macro_speed=1.75,
         ),
     )
-    dialog._type_layout_state._on_settings_changed({"keyboard_layout": "us"})
     dialog.connect("key-selected", lambda _dialog, action: results.append(action))
     dialog.stack.set_visible_child_name("type")
+    dialog._type_layout_state._on_settings_changed({"keyboard_layout": "us"})
     dialog.type_text_view.get_buffer().set_text("New")
 
     dialog._on_map_clicked(dialog.map_btn)
@@ -1402,8 +1404,8 @@ def test_key_selector_type_tab_resyncs_map_button_after_unicode_toggle(monkeypat
     from keymasq.gui.widgets.key_selector.dialog import KeySelectorDialog
 
     dialog = KeySelectorDialog(Gtk.Box(), "Back")
-    dialog._type_layout_state._on_settings_changed({"keyboard_layout": "us"})
     dialog.stack.set_visible_child_name("type")
+    dialog._type_layout_state._on_settings_changed({"keyboard_layout": "us"})
     dialog.type_text_view.get_buffer().set_text("\u00ad")
 
     assert dialog.type_unicode_check.get_visible() is True
@@ -2050,6 +2052,7 @@ def test_key_selector_dialog_map_code_media_keys_ignore_options():
     dialog.rapidfire_check.set_active(True)
     dialog.hold_spin.set_value(40)
     dialog.wait_spin.set_value(25)
+    open_selector_tab(dialog, "keyboard")
     dialog.kb_code_entry.set_text("key_playpause")
 
     dialog._on_map_code_clicked(None)
@@ -2069,6 +2072,7 @@ def test_key_selector_dialog_map_code_media_keys_ignore_options():
 
     tap_dialog.tap_check.set_active(True)
     tap_dialog.tap_spin.set_value(70)
+    open_selector_tab(tap_dialog, "keyboard")
     tap_dialog.kb_code_entry.set_text("key_pause")
 
     tap_dialog._on_map_code_clicked(None)
@@ -2088,6 +2092,7 @@ def test_key_selector_dialog_map_code_media_keys_ignore_options():
     system_dialog.rapidfire_check.set_active(True)
     system_dialog.hold_spin.set_value(40)
     system_dialog.wait_spin.set_value(25)
+    open_selector_tab(system_dialog, "keyboard")
     system_dialog.kb_code_entry.set_text("key_brightnessup")
 
     system_dialog._on_map_code_clicked(None)
@@ -2146,7 +2151,7 @@ def test_key_selector_dialog_gamepad_trigger_presets_use_axis_actions():
         dialog = KeySelectorDialog(Gtk.Box(), "Back")
         results: list[MappingAction] = []
         dialog.connect("key-selected", lambda _dialog, action: results.append(action))
-        gamepad_tab = dialog.stack.get_child_by_name("gamepad")
+        gamepad_tab = open_selector_tab(dialog, "gamepad")
         buttons_by_label = {
             button.get_label(): button
             for button in collect_buttons(gamepad_tab)
@@ -2184,16 +2189,15 @@ def test_key_selector_dialog_gamepad_output_selector_lives_in_title(monkeypatch)
     )
 
     dialog = KeySelectorDialog(Gtk.Box(), "Extra Button 14")
-    gamepad_tab = dialog.stack.get_child_by_name("gamepad")
 
     assert dialog._gamepad_output_header is not None
     assert dialog._gamepad_output_dropdown is not None
-    assert dialog._gamepad_output_header.get_parent() is not gamepad_tab
     assert dialog._gamepad_output_dropdown.get_parent() is dialog._gamepad_output_header
     assert dialog._gamepad_output_header.get_visible() is False
 
-    dialog.stack.set_visible_child_name("gamepad")
+    gamepad_tab = open_selector_tab(dialog, "gamepad")
 
+    assert not dialog._gamepad_output_header.is_ancestor(gamepad_tab)
     assert dialog._gamepad_output_header.get_visible() is True
 
 
@@ -2297,6 +2301,7 @@ def test_key_selector_dialog_gamepad_default_warns_when_virtual_count_zero(monke
     )
 
     dialog = KeySelectorDialog(Gtk.Box(), "Extra Button 14")
+    open_selector_tab(dialog, "gamepad")
 
     assert dialog._gamepad_output_choices()[0] == (None, "Default output unavailable")
     assert dialog._gamepad_output_warning_label is not None
@@ -2442,6 +2447,7 @@ def test_key_selector_dialog_map_code_handles_valid_and_invalid_input():
     results: list[MappingAction] = []
     dialog.connect("key-selected", lambda _dialog, action: results.append(action))
 
+    open_selector_tab(dialog, "keyboard")
     dialog.kb_code_entry.set_text("125")
     dialog._on_map_code_clicked(None)
 
@@ -2450,6 +2456,7 @@ def test_key_selector_dialog_map_code_handles_valid_and_invalid_input():
     assert results[0].target == "key_leftmeta"
 
     invalid_dialog = KeySelectorDialog(Gtk.Box(), "Back")
+    open_selector_tab(invalid_dialog, "keyboard")
     invalid_dialog.kb_code_entry.set_text("not-a-key")
     invalid_dialog._on_map_code_clicked(None)
 
@@ -2601,6 +2608,7 @@ def test_key_selector_dialog_gamepad_code_maps_and_routes(monkeypatch):
 
     # Off-standard button by numeric code, routed to the selected output.
     dialog._selected_gamepad_output_id = "virtual-gamepad-2"
+    open_selector_tab(dialog, "gamepad")
     dialog.gamepad_code_entry.set_text("305")
     dialog._on_gamepad_code_clicked(None)
 
@@ -2610,6 +2618,7 @@ def test_key_selector_dialog_gamepad_code_maps_and_routes(monkeypatch):
     assert results[0].output_id == "virtual-gamepad-2"
 
     invalid = KeySelectorDialog(Gtk.Box(), "Extra Button 13")
+    open_selector_tab(invalid, "gamepad")
     invalid.gamepad_code_entry.set_text("not-a-button")
     invalid._on_gamepad_code_clicked(None)
 
@@ -2646,6 +2655,7 @@ def test_key_selector_dialog_profile_tab_populates_and_maps_selected_action(monk
     dialog = KeySelectorDialog(Gtk.Box(), "Back")
     results: list[MappingAction] = []
     dialog.connect("key-selected", lambda _dialog, action: results.append(action))
+    open_selector_tab(dialog, "profile")
     dialog._load_profile_overview()
 
     dialog._on_profile_overview_loaded(
@@ -2657,7 +2667,6 @@ def test_key_selector_dialog_profile_tab_populates_and_maps_selected_action(monk
             ],
         }
     )
-    dialog.stack.set_visible_child_name("profile")
     dialog._on_tab_changed(dialog.stack, None)
     assert dialog._profile_action_dropdown.get_selected() == 0
     assert dialog._profile_hint_label.get_label() == "Enable profile 'Desktop'."
@@ -3003,7 +3012,7 @@ def test_key_selector_dialog_shows_hyprland_actions_for_active_listener_or_saved
         },
     )
     assert active_dialog.stack.get_child_by_name("hyprland") is not None
-    active_page = active_dialog.stack.get_child_by_name("hyprland")
+    active_page = open_selector_tab(active_dialog, "hyprland")
     assert active_page is not None
     assert active_page._preset_dropdown.get_selected() == 0
     assert active_page._dispatcher_row.get_visible() is True
@@ -3049,7 +3058,7 @@ def test_key_selector_dialog_hides_hyprland_lua_template_fields():
         },
     )
 
-    page = dialog.stack.get_child_by_name("hyprland")
+    page = open_selector_tab(dialog, "hyprland")
     assert page is not None
     assert page._preset_dropdown.get_selected() != 0
     assert page._dispatcher_row.get_visible() is False
@@ -3078,7 +3087,7 @@ def test_key_selector_dialog_hides_hyprland_numbered_workspace_template_fields()
         },
     )
 
-    page = dialog.stack.get_child_by_name("hyprland")
+    page = open_selector_tab(dialog, "hyprland")
     assert page is not None
     assert page._preset_dropdown.get_selected() != 0
     assert page._dispatcher_row.get_visible() is False
@@ -3102,7 +3111,7 @@ def test_key_selector_dialog_shows_niri_dispatch_for_active_listener_or_saved_ac
     )
     assert active_dialog.stack.get_child_by_name("niri") is not None
     assert active_dialog.stack.get_child_by_name("hyprland") is None
-    page = active_dialog.stack.get_child_by_name("niri")
+    page = open_selector_tab(active_dialog, "niri")
     assert page is not None
     assert page._preset_dropdown.get_selected() == 0
     assert page._dispatcher_entry.get_text() == ""
@@ -3153,7 +3162,7 @@ def test_key_selector_dialog_shows_gnome_dispatch_for_active_gnome_listener():
     assert dialog.stack.get_child_by_name("gnome") is not None
     assert dialog.stack.get_visible_child_name() == "gnome"
 
-    page = dialog.stack.get_child_by_name("gnome")
+    page = open_selector_tab(dialog, "gnome")
     assert page is not None
     assert page._preset_dropdown.get_selected() == 3
     assert page._dispatcher_entry.get_text() == "workspace"
@@ -3221,7 +3230,7 @@ def test_key_selector_dialog_compositor_set_cursor_reuses_position_capture(monke
     results: list[MappingAction] = []
     dialog.connect("key-selected", lambda _dialog, action: results.append(action))
 
-    page = dialog.stack.get_child_by_name("gnome")
+    page = open_selector_tab(dialog, "gnome")
     assert page is not None
     assert page._capture_row.get_visible() is True
 
@@ -3261,7 +3270,7 @@ def test_key_selector_dialog_reopens_set_cursor_with_captured_coordinates():
         },
     )
 
-    page = dialog.stack.get_child_by_name("hyprland")
+    page = open_selector_tab(dialog, "hyprland")
     assert page is not None
     assert page._preset_dropdown.get_selected() != 0
     assert page._dispatcher_entry.get_text() == "set_cursor_position"
@@ -3289,7 +3298,7 @@ def test_key_selector_dialog_shows_kde_dispatch_for_active_listener_or_saved_act
     assert active_dialog.stack.get_child_by_name("kde") is not None
     assert active_dialog.stack.get_child_by_name("hyprland") is None
     assert active_dialog.stack.get_child_by_name("gnome") is None
-    page = active_dialog.stack.get_child_by_name("kde")
+    page = open_selector_tab(active_dialog, "kde")
     assert page is not None
     assert page._preset_dropdown.get_selected() == 0
     assert page._dispatcher_entry.get_text() == "desktop_next"
@@ -3328,7 +3337,7 @@ def test_key_selector_dialog_keeps_hyprland_custom_dispatch_enabled():
             "compositor_dispatch_available": True,
         },
     )
-    page = dialog.stack.get_child_by_name("hyprland")
+    page = open_selector_tab(dialog, "hyprland")
     assert page is not None
     assert page._preset_dropdown.get_selected() == 0
     assert page._dispatcher_entry.get_text() == ""
@@ -3512,6 +3521,7 @@ def test_key_selector_dialog_mouse_capture_and_move_mapping_paths(monkeypatch):
     assert results[0].move_y == 480
 
     error_dialog = KeySelectorDialog(Gtk.Box(), "Back")
+    open_selector_tab(error_dialog, "mouse")
     error_dialog._on_capture_position_clicked(Gtk.Button())
     error_dialog._position_capture.on_response(
         error_dialog._position_capture.request_id,
@@ -3559,6 +3569,7 @@ def test_key_selector_dialog_repeated_delayed_capture_ignores_stale_response(mon
     monkeypatch.setattr(dialog_module, "session_request_async", fake_session_request_async)
 
     dialog = KeySelectorDialog(Gtk.Box(), "Back")
+    open_selector_tab(dialog, "mouse")
     dialog.mouse_move_abs_check.set_active(True)
     dialog._on_mouse_move_mode_changed(dialog.mouse_move_abs_check)
 

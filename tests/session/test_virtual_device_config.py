@@ -150,9 +150,20 @@ async def test_switch_during_another_update_reaches_the_daemon_last(switch_manag
 
 
 @pytest.mark.asyncio
-async def test_switch_without_daemon_saves_and_warns(switch_manager) -> None:
+@pytest.mark.parametrize("connects_during_save", [False, True])
+async def test_switch_without_daemon_saves_and_warns(
+    switch_manager, monkeypatch, connects_during_save
+) -> None:
+    from keymasq.session.manager.command import settings
     from keymasq.session.virtual_devices import load_virtual_device_config
 
+    save = settings.save_virtual_device_config
+
+    def save_config(config):
+        switch_manager.connected = connects_during_save
+        return save(config)
+
+    monkeypatch.setattr(settings, "save_virtual_device_config", save_config)
     switch_manager.connected = False
     result = await _switch(switch_manager, "one", enabled=False)
     assert result["status"] == "ok"

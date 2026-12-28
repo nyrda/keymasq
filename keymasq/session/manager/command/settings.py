@@ -88,7 +88,8 @@ async def _set_virtual_gamepads(
     count = clamp_virtual_gamepad_count(
         coerce_int(request.get("count"), manager.virtual_gamepad_count)
     )
-    if manager.connected:
+    sent_to_daemon = manager.connected
+    if sent_to_daemon:
         response = await send_daemon_request(
             manager,
             Command(
@@ -121,7 +122,7 @@ async def _set_virtual_gamepads(
         "min_count": MIN_VIRTUAL_GAMEPADS,
         "max_count": MAX_VIRTUAL_GAMEPADS,
     }
-    if not manager.connected:
+    if not sent_to_daemon:
         payload["warning"] = DAEMON_PENDING_WARNING
     if persistence_warning:
         payload["persisted"] = False
@@ -295,7 +296,8 @@ async def _apply_virtual_device_config(
     manager: "SessionManager",
     config: VirtualDeviceConfig,
 ) -> JsonObject:
-    if manager.connected:
+    sent_to_daemon = manager.connected
+    if sent_to_daemon:
         response = await send_daemon_request(
             manager,
             Command(
@@ -321,7 +323,7 @@ async def _apply_virtual_device_config(
         persistence_warning = _warn_persistence_failed(manager)
     manager.virtual_device_config = config
     payload = _virtual_devices_payload(manager)
-    if not manager.connected:
+    if not sent_to_daemon:
         payload["warning"] = DAEMON_PENDING_WARNING
     if persistence_warning:
         payload["persisted"] = False

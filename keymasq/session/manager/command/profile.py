@@ -87,7 +87,8 @@ async def handle_profile_commands(
         if response := await suppress_or_join_config_watcher_reload(manager):
             return response
         try:
-            await asyncio.to_thread(manager.reload_config_from_disk)
+            async with manager.virtual_output_lock:
+                await asyncio.to_thread(manager.reload_config_from_disk)
         except Exception as exc:
             log.exception("Failed to reload user config from disk for reevaluate request")
             manager.send_notification(

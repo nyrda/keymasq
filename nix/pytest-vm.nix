@@ -26,6 +26,13 @@ let
       xlib
     ]
   );
+  testTools = lib.makeBinPath [
+    pkgs.binutils
+    pkgs.librsvg
+    pkgs.stdenv.cc
+    # The job sandbox test replaces /run, which holds the NixOS mount wrapper.
+    pkgs.util-linux
+  ];
   pytestRunner = pkgs.stdenvNoCC.mkDerivation {
     pname = "keymasq-pytest-vm-runner";
     version = "1";
@@ -56,6 +63,9 @@ let
 #!${pkgs.bash}/bin/bash
 set -euo pipefail
 export PYTHONDONTWRITEBYTECODE=1
+export PATH="${testTools}:$PATH"
+# The dynamic loader cannot find Nix store libraries by name.
+export KEYMASQ_LIBXKBCOMMON_PATH="${pkgs.libxkbcommon}/lib/libxkbcommon.so.0"
 if [ -n "${"$"}{PYTHONPATH-}" ]; then
   export PYTHONPATH="${"$"}{PYTHONPATH}:$PWD"
 else

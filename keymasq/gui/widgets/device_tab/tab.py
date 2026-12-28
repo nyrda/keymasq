@@ -79,7 +79,7 @@ class DeviceTab(
         self._setup_profile_selector()
         self._setup_rollover_widgets()
         self._setup_button_grid()
-        self.refresh_profiles()
+        self._select_initial_profile()
 
     def apply_active_profile_response(self, data: dict | None) -> None:
         payload = data or {}

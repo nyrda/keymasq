@@ -25,6 +25,7 @@
 - The action picker opens faster. Its tabs now load when you first open them.
 - Saving a super key or motion control opened from the device tab no longer
   rebuilds the tab, so its scroll position and expanded sections are kept.
+- The GUI starts faster, especially with several devices configured.
 
 ### Fixed
 

@@ -2,6 +2,7 @@ import asyncio
 
 import pytest
 
+from keymasq.common.compositor_names import COMPOSITOR_NAMES
 from keymasq.session import compositor as compositor_module
 from keymasq.session.compositor import (
     detect_compositor,
@@ -50,6 +51,10 @@ def test_probe_order_is_explicit_priority_order() -> None:
     assert [compositor_id for compositor_id, _listener in compositor_module.PROBE_ORDER] == (
         EXPECTED_PROBE_ORDER
     )
+
+
+def test_every_supported_compositor_has_a_name() -> None:
+    assert COMPOSITOR_NAMES.keys() == compositor_module.SUPPORTED_COMPOSITORS.keys()
 
 
 @pytest.mark.parametrize("compositor_id", list(compositor_module.SUPPORTED_COMPOSITORS))

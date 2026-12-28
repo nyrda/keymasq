@@ -5,10 +5,10 @@ import re
 from collections.abc import Iterable
 from pathlib import Path
 
+from keymasq.common.native_sources import SOURCE_PREFIX as SOURCE_PREFIX
+
 from .registry import DRIVERS
 from .types import Binding, Endpoint, InputDriver
-
-SOURCE_PREFIX = "/dev/keymasq-sources/"
 
 
 def subsystem_parent(path: Path, subsystem: str) -> Path | None:

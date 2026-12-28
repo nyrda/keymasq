@@ -5,10 +5,10 @@ from collections.abc import Awaitable
 from typing import TYPE_CHECKING, cast
 
 from keymasq.common.coercion import coerce_str
+from keymasq.common.compositor_names import get_compositor_name
 from keymasq.session.compositor import (
     detect_compositor,
     get_compositor_capabilities,
-    get_compositor_name,
     get_compositor_support_details,
     get_listener_class,
     is_compositor_supported,

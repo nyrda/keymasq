@@ -2,6 +2,7 @@
 
 import evdev
 
+SOURCE_PREFIX = "/dev/keymasq-sources/"
 HIDRAW_BACKEND = "hidraw"
 HID_BPF_BACKEND = "hid-bpf"
 NATIVE_BACKENDS = frozenset({HIDRAW_BACKEND, HID_BPF_BACKEND})

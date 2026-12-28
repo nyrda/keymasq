@@ -109,7 +109,7 @@ class HardwareSettingsMixin:
         self._request_session_async({"command": "reload"}, self._ignore_session_response)
         self._sync_always_grab_device_list()
         if motion_added and self.profile_manager is not None:
-            self._reload_ui()
+            self._rebuild_controls()
         else:
             self._update_header_caption()
         self._refresh_motion_controls_menu_visibility()
@@ -363,7 +363,7 @@ class HardwareSettingsMixin:
         self._request_session_async({"command": "reload"}, self._ignore_session_response)
         self._sync_always_grab_device_list()
         if self.profile_manager is not None:
-            self._reload_ui()
+            self._rebuild_controls()
         else:
             self._update_header_caption()
         self._refresh_motion_controls_menu_visibility()

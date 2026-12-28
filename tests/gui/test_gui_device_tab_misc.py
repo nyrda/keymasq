@@ -63,7 +63,7 @@ def _build_analog_learning_flow(monkeypatch, interface_id="joystick"):
         hardware_manager=hardware_manager,
         demo_mode=True,
     )
-    monkeypatch.setattr(tab, "_reload_ui", lambda: None)
+    monkeypatch.setattr(tab, "_rebuild_controls", lambda: None)
     flow = _make_learn_analog_flow(device, tab._on_learn_analog_complete)
     flow._context = {"candidates": {}}
     return flow, hardware_manager

@@ -1424,7 +1424,7 @@ class TestDeviceTabWidget:
         )
 
         reloaded: list[bool] = []
-        tab._reload_ui = lambda: reloaded.append(True)  # type: ignore[method-assign]
+        tab._rebuild_controls = lambda: reloaded.append(True)  # type: ignore[method-assign]
 
         dialog = Adw.Dialog()
         closed: list[bool] = []
@@ -1727,7 +1727,7 @@ class TestDeviceTabWidget:
             lambda payload, callback: reload_requests.append(payload),
         )
         reloaded: list[bool] = []
-        tab._reload_ui = lambda: reloaded.append(True)  # type: ignore[method-assign]
+        tab._rebuild_controls = lambda: reloaded.append(True)  # type: ignore[method-assign]
 
         added = ButtonDefinition(id="btn_side", label="Back", evdev="btn_side")
         tab._on_add_inputs_complete(AddInputsResult(buttons=[added], evdev_devices=[]))
@@ -2781,7 +2781,7 @@ class TestDeviceTabWidget:
             lambda payload, callback: reload_requests.append(payload),
         )
         reloaded: list[bool] = []
-        tab._reload_ui = lambda: reloaded.append(True)  # type: ignore[method-assign]
+        tab._rebuild_controls = lambda: reloaded.append(True)  # type: ignore[method-assign]
 
         deleted = tab._delete_hardware_evdev_device(
             keyboard_iface,

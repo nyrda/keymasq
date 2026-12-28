@@ -54,6 +54,7 @@ class MappingMixin:
         result = self._grid_builder().build()
         self._keyboard_layout_mode = result.keyboard_layout_mode
         self._button_widgets.update(result.button_widgets)
+        self._button_grid = result.widget
         self.append(result.widget)
 
     def device_layout_kind(self: Any) -> str:
@@ -124,7 +125,7 @@ class MappingMixin:
 
     def _on_motion_control_manager_changed(self: Any, _dialog: object, _name: str) -> None:
         self._notify_session_reload_async()
-        self._reload_ui()
+        self.refresh_profiles()
 
     def _on_mapping_button_clicked(
         self: Any,
@@ -218,7 +219,7 @@ class MappingMixin:
 
     def _on_superkey_manager_changed(self: Any, _dialog: object, _name: str) -> None:
         self._notify_session_reload_async()
-        self._reload_ui()
+        self.refresh_profiles()
 
     def _show_protected_remap_warning_dialog(
         self: Any,

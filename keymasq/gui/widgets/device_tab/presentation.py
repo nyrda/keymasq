@@ -218,11 +218,11 @@ class ProfilePresentationMixin:
     def _setup_header(self: Any) -> None:
         header_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
 
-        device_icon = image_from_icon_names(
+        self._header_icon = image_from_icon_names(
             *device_icon_names(device_kind=self.device_layout_kind()), pixel_size=32
         )
-        device_icon.set_valign(Gtk.Align.CENTER)
-        header_box.append(device_icon)
+        self._header_icon.set_valign(Gtk.Align.CENTER)
+        header_box.append(self._header_icon)
 
         info_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
 
@@ -286,6 +286,11 @@ class ProfilePresentationMixin:
 
         self.set_focusable(True)
         self._update_device_status_pill()
+
+    def _update_header_icon(self: Any) -> None:
+        self._header_icon.set_from_icon_name(
+            resolve_icon_name(*device_icon_names(device_kind=self.device_layout_kind()))
+        )
 
     def _header_hardware_tooltip(self: Any) -> str:
         lines = [f"Hardware ID: {self.device.hardware_id}"]

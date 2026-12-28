@@ -186,11 +186,6 @@ def _ensure_combo_tab_page(window) -> _runtime.Adw.TabPage | None:
         title="Combos",
         icon_name=resolve_icon_name(*combo_icon_names()),
     )
-    if window._selected_profile_name:
-        window.combo_tab.refresh_profiles(
-            preferred_profile_name=window._selected_profile_name,
-            publish_selection=False,
-        )
     profiles._apply_profile_runtime_state_to_widget(window, window.combo_tab)
     tab_layout._reorder_visible_pages_to_saved_order(window)
     return window._combo_page
@@ -223,17 +218,7 @@ def _add_device_tab(window, device: HardwareConfig, *, persist_order: bool = Tru
     page = tab_layout._append_tab_page(window, tab, title=device.name, icon_name=icon)
     window._device_pages[device.hardware_id] = page
     chrome._update_motion_controls_menu_visibility(window, window.list_device_tab_configs())
-    if window._selected_profile_name:
-        tab.refresh_profiles(
-            preferred_profile_name=window._selected_profile_name,
-            publish_selection=False,
-        )
     profiles._apply_profile_runtime_state_to_widget(window, tab)
-    if window.combo_tab is not None:
-        window.combo_tab.refresh_profiles(
-            preferred_profile_name=window._selected_profile_name,
-            publish_selection=False,
-        )
     tab_layout._reorder_visible_pages_to_saved_order(window)
     _sync_device_tab_title(window, device.hardware_id)
     if persist_order:

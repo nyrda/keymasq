@@ -5,9 +5,9 @@ from pathlib import Path
 
 from keymasq.common.devices import parse_hardware_model_id, parse_keymasq_device_path
 from keymasq.common.model.hardware import HardwareConfig
+from keymasq.common.native_sources import SOURCE_PREFIX
 from keymasq.gui.session_client import GuiTaskResult, run_gui_task
 from keymasq.gui.widgets.hardware_masking_dialog import HardwareMaskingPanel
-from keymasq.keymasqd.input_sources.discovery import SOURCE_PREFIX
 from keymasq.masking.inventory import HardwareInventory, read_attribute
 
 

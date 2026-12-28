@@ -37,6 +37,8 @@ def _load_settings() -> dict[str, object]:
 
 
 def _save_settings(data: dict[str, object]) -> None:
+    if data == _load_settings():
+        return
     paths.ensure_config_dirs()
     write_toml_atomically(_settings_path(), data)
 

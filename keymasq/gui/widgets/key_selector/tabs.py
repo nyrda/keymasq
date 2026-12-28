@@ -208,15 +208,13 @@ class SharedInputTabsMixin:
 
         outer.append(toolbar)
 
-        if not hasattr(self, "_kb_capture_controller"):
-            self._kb_capture_pending = False
-            self._kb_capture_controller = Gtk.EventControllerKey()
-            self._kb_capture_controller.connect(
-                "key-pressed", self._on_keyboard_capture_key_pressed
-            )
-            self.add_controller(self._kb_capture_controller)
-
         return outer
+
+    def _add_keyboard_capture_controller(self) -> None:
+        self._kb_capture_pending = False
+        self._kb_capture_controller = Gtk.EventControllerKey()
+        self._kb_capture_controller.connect("key-pressed", self._on_keyboard_capture_key_pressed)
+        self.add_controller(self._kb_capture_controller)
 
     def _on_keyboard_tab_closed(self, _dialog: Gtk.Widget) -> None:
         self._keyboard_layout_state.close()

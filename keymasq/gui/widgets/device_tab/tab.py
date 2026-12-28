@@ -79,7 +79,7 @@ class DeviceTab(
         self._setup_profile_selector()
         self._setup_rollover_widgets()
         self._setup_button_grid()
-        self.refresh_profiles()
+        self._select_initial_profile()
 
     def apply_active_profile_response(self, data: dict | None) -> None:
         payload = data or {}
@@ -132,21 +132,9 @@ class DeviceTab(
     def _ignore_session_response(self, _response: JsonDict | None) -> bool:
         return False
 
-    def _reload_ui(self) -> None:
-        selected_name = self._selected_profile.config.name if self._selected_profile else None
-        selected_name = self._window_selected_profile_name() or selected_name
-        assert self.profile_manager is not None
-        self.profiles = self.profile_manager.list_profiles()
-        while child := self.get_first_child():
-            self.remove(child)
+    def _rebuild_controls(self) -> None:
+        self.remove(self._button_grid)
         self._button_widgets = {}
-        self._setup_header()
-        self._setup_profile_selector()
-        self._setup_rollover_widgets()
         self._setup_button_grid()
-        if selected_name:
-            for index, name in enumerate(self._profile_names):
-                if name == selected_name:
-                    self.profile_dropdown.set_selected(index)
-                    break
-        self._apply_profile_selection()
+        self._update_header_icon()
+        self.refresh_profiles()

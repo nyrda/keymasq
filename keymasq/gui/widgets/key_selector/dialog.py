@@ -9,7 +9,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
-from gi.repository import Adw, Gdk, GObject, Gtk  # pyright: ignore[reportAttributeAccessIssue]
+from gi.repository import Adw, Gdk, GObject, Gtk, Pango  # pyright: ignore[reportAttributeAccessIssue]
 
 from keymasq.common.model.actions import (
     DEFAULT_NATURAL_MOUSE_MOVE_CURVE,
@@ -47,6 +47,10 @@ from .superkey_tab import SuperkeyTabMixin
 from .tabs import SharedInputTabsMixin, _create_actions_docs_button, _ensure_compact_tabs_css
 from .targets import EVDEV_TO_GAMEPAD, EVDEV_TO_KEY, MEDIA_KEY_TARGETS
 from .type_tab import TypeTabMixin
+
+_FULL_STACK_MIN_WIDTH = 700
+_FULL_STACK_MIN_WIDTH_CHARS = 96
+_FULL_STACK_MIN_HEIGHT = 455
 
 
 class KeySelectorDialog(
@@ -317,11 +321,34 @@ class KeySelectorDialog(
             self._rapidfire_enabled = False
         if not self._allow_tap:
             self._tap_enabled = False
+        self._repeat_rapidfire_enabled = self._rapidfire_enabled
+        self._tab_builders: dict[str, Callable[[], Gtk.Widget]] = {}
 
         self._build_ui()
 
     def _tab_allowed(self, name: str) -> bool:
         return self._allowed_tabs is None or name in self._allowed_tabs
+
+    def _add_tab(self, name: str, title: str, build: Callable[[], Gtk.Widget]) -> None:
+        if self._tab_allowed(name):
+            self._tab_builders[name] = build
+            self.stack.add_titled(Adw.Bin(), name, title)
+
+    def _build_visible_tab(self) -> None:
+        build = self._tab_builders.pop(self.stack.get_visible_child_name(), None)
+        if build is None:
+            return
+        tab = build()
+        self._mark_current_target(tab)
+        self.stack.get_visible_child().set_child(tab)
+
+    def _reserve_stack_size(self) -> None:
+        # The widest and tallest tabs may not be built yet, and the dialog must not
+        # change size when they are.
+        metrics = self.stack.get_pango_context().get_metrics(None, None)
+        char_width = metrics.get_approximate_char_width() / Pango.SCALE
+        width = max(_FULL_STACK_MIN_WIDTH, round(_FULL_STACK_MIN_WIDTH_CHARS * char_width))
+        self.stack.set_size_request(width, _FULL_STACK_MIN_HEIGHT)
 
     def _build_ui(self):
         _ensure_compact_tabs_css()
@@ -374,32 +401,23 @@ class KeySelectorDialog(
             if self._tab_allowed("special"):
                 self.stack.add_titled(self._build_special_tab(), "special", "Special")
         else:
-            if self._tab_allowed("special"):
-                self.stack.add_titled(self._build_special_tab(), "special", "Special")
-            if self._tab_allowed("keyboard"):
-                self.stack.add_titled(self._build_keyboard_tab(), "keyboard", "Keyboard")
-            if self._tab_allowed("type"):
-                self.stack.add_titled(self._build_type_tab(), "type", "Type")
-            if self._tab_allowed("navigation"):
-                self.stack.add_titled(self._build_navigation_tab(), "navigation", "Navigation")
-            if self._tab_allowed("media"):
-                self.stack.add_titled(self._build_media_tab(), "media", "Media")
-            if self._tab_allowed("mouse"):
-                self.stack.add_titled(self._build_mouse_tab(), "mouse", "Mouse")
+            self._add_tab("special", "Special", self._build_special_tab)
+            self._add_tab("keyboard", "Keyboard", self._build_keyboard_tab)
+            self._add_tab("type", "Type", self._build_type_tab)
+            self._add_tab("navigation", "Navigation", self._build_navigation_tab)
+            self._add_tab("media", "Media", self._build_media_tab)
+            self._add_tab("mouse", "Mouse", self._build_mouse_tab)
             for page in self._compositor_action_pages:
-                if self._tab_allowed(page.page_id):
-                    self.stack.add_titled(page.widget, page.page_id, page.title)
-            if self._tab_allowed("gamepad"):
-                self.stack.add_titled(self._build_gamepad_tab(), "gamepad", "Gamepad")
-            if self._allow_superkey and self._tab_allowed("superkey"):
-                self.stack.add_titled(self._build_superkey_tab(), "superkey", "Super Keys")
-            if self._tab_allowed("macro"):
-                self.stack.add_titled(self._build_macro_tab(), "macro", "Macro")
-            if self._tab_allowed("profile"):
-                self.stack.add_titled(self._build_profile_tab(), "profile", "Profile")
+                self._add_tab(page.page_id, page.title, page.build)
+            self._add_tab("gamepad", "Gamepad", self._build_gamepad_tab)
+            if self._allow_superkey:
+                self._add_tab("superkey", "Super Keys", self._build_superkey_tab)
+            self._add_tab("macro", "Macro", self._build_macro_tab)
+            self._add_tab("profile", "Profile", self._build_profile_tab)
+            if self._allowed_tabs is None:
+                self._reserve_stack_size()
 
         self._set_initial_tab()
-        self._mark_current_target(self.stack)
 
         frame = Gtk.Frame()
         frame.set_vexpand(True)
@@ -501,6 +519,8 @@ class KeySelectorDialog(
         main_box.append(frame)
         self.set_child(main_box)
 
+        if self._include_keyboard_capture_controls:
+            self._add_keyboard_capture_controller()
         search_key_controller = Gtk.EventControllerKey()
         search_key_controller.connect("key-pressed", self._on_search_key_pressed)
         self.add_controller(search_key_controller)
@@ -662,6 +682,7 @@ class KeySelectorDialog(
             self.close()
 
     def _on_tab_changed(self, stack, param):
+        self._build_visible_tab()
         child_name = self.stack.get_visible_child_name()
         is_special = child_name == "special"
         is_superkey = child_name == "superkey"

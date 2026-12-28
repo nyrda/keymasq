@@ -149,7 +149,7 @@ class InputInventoryMixin:
         self._request_session_async({"command": "reload"}, self._ignore_session_response)
         dialog.close()
         if self.profile_manager is not None:
-            self._reload_ui()
+            self._rebuild_controls()
 
     def _on_delete_analog_clicked(
         self: Any,
@@ -185,4 +185,4 @@ class InputInventoryMixin:
         self._request_session_async({"command": "reload"}, self._ignore_session_response)
         dialog.close()
         if self.profile_manager is not None:
-            self._reload_ui()
+            self._rebuild_controls()

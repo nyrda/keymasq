@@ -34,7 +34,6 @@ type CompositorListener = (
 
 class SupportedCompositor(TypedDict):
     env: str
-    name: str
     capabilities: list[str]
     listener: CompositorListener
     probe_order: int
@@ -43,70 +42,60 @@ class SupportedCompositor(TypedDict):
 SUPPORTED_COMPOSITORS: dict[str, SupportedCompositor] = {
     "hyprland": {
         "env": "HYPRLAND_INSTANCE_SIGNATURE",
-        "name": "Hyprland",
         "capabilities": ["window_tags", "layer_focus"],
         "listener": HyprlandListener,
         "probe_order": 10,
     },
     "niri": {
         "env": "NIRI_SOCKET",
-        "name": "Niri",
         "capabilities": [],
         "listener": NiriListener,
         "probe_order": 20,
     },
     "sway": {
         "env": "SWAYSOCK",
-        "name": "Sway",
         "capabilities": [],
         "listener": SwayListener,
         "probe_order": 24,
     },
     "kde": {
         "env": "KDE_FULL_SESSION",
-        "name": "KDE Plasma",
         "capabilities": [],
         "listener": KDEListener,
         "probe_order": 30,
     },
     "gnome": {
         "env": "XDG_CURRENT_DESKTOP",
-        "name": "GNOME",
         "capabilities": [],
         "listener": GnomeListener,
         "probe_order": 40,
     },
     "cosmic": {
         "env": "XDG_CURRENT_DESKTOP",
-        "name": "COSMIC",
         "capabilities": [],
         "listener": CosmicListener,
         "probe_order": 50,
     },
     "wayland": {
         "env": "WAYLAND_DISPLAY",
-        "name": "Wayland",
         "capabilities": [],
         "listener": WlrootsWaylandListener,
         "probe_order": 60,
     },
     "wayland-layer-shell": {
         "env": "WAYLAND_DISPLAY",
-        "name": "Wayland Layer Shell",
         "capabilities": [],
         "listener": LayerShellCursorListener,
         "probe_order": 65,
     },
     "gamescope": {
         "env": "GAMESCOPE_WAYLAND_DISPLAY",
-        "name": "Gamescope",
         "capabilities": ["layer_focus"],
         "listener": GamescopeListener,
         "probe_order": 68,
     },
     "x11": {
         "env": "DISPLAY",
-        "name": "X11",
         "capabilities": [],
         "listener": X11Listener,
         "probe_order": 70,
@@ -147,16 +136,6 @@ async def detect_compositor(dbus: SessionDBus | None = None) -> str | None:
         if await _probe_compositor_session(listener_class, dbus):
             return compositor_id
     return None
-
-
-def get_compositor_name(compositor_id: str | None) -> str:
-    if not compositor_id:
-        return "Unknown"
-
-    if compositor_id in SUPPORTED_COMPOSITORS:
-        return SUPPORTED_COMPOSITORS[compositor_id]["name"]
-
-    return compositor_id.title()
 
 
 async def is_compositor_supported(

@@ -121,6 +121,7 @@ class DeviceGridBuilder:
         describe_passthrough_output: Callable[[ButtonDefinition], str],
     ) -> None:
         self.device = device
+        self._layout_kind = resolve_device_layout_kind(device)
         self.demo_mode = demo_mode
         self.callbacks = callbacks
         self.describe_passthrough_output = describe_passthrough_output
@@ -394,7 +395,7 @@ class DeviceGridBuilder:
         return DeviceGridResult(scrolled, self.button_widgets, keyboard_layout_mode)
 
     def device_layout_kind(self) -> str:
-        return resolve_device_layout_kind(self.device)
+        return self._layout_kind
 
     def _learn_label_noun(self) -> str:
         if self.device_layout_kind() == "keyboard":

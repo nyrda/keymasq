@@ -7,6 +7,7 @@ gi.require_version("Adw", "1")
 
 from gi.repository import Adw, Gio, GLib, Gtk  # pyright: ignore[reportAttributeAccessIssue]
 
+from keymasq.common.compositor_names import get_compositor_name
 from keymasq.gui.session_client import (
     GuiTaskResult,
     register_session_event_callback,
@@ -15,7 +16,6 @@ from keymasq.gui.session_client import (
     session_request_async,
     unregister_session_event_callback,
 )
-from keymasq.session.compositor import get_compositor_name
 
 
 def remove_timeout_source(source_id: int) -> int:

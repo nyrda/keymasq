@@ -213,6 +213,13 @@ class ProfileManagedTab(
                 source_widget=self,
             )
 
+    def _select_initial_profile(self) -> None:
+        if not self.profile_manager:
+            return
+        self.refresh_profiles(publish_selection=False)
+        if self.selected_profile_name() != self._window_selected_profile_name():
+            self._publish_profile_selection()
+
     def _publish_profile_selection(self) -> None:
         from keymasq.gui.window.profiles import _sync_selected_profile_name
 

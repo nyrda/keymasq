@@ -322,7 +322,7 @@ class MacroEditorAddPopoversMixin:
             stack = Gtk.Stack()
             stack.set_vexpand(True)
             for page in pages:
-                stack.add_titled(page.widget, page.page_id, page.title)
+                stack.add_titled(page.build(), page.page_id, page.title)
             if len(pages) > 1:
                 switcher = Gtk.StackSwitcher()
                 switcher.set_stack(stack)

@@ -54,7 +54,7 @@ class ComboTab(ProfileManagedTab):
         self._setup_profile_selector()
         self._setup_combo_list()
         self._setup_key_controller()
-        self.refresh_profiles()
+        self._select_initial_profile()
 
     def _setup_key_controller(self) -> None:
         key_controller = Gtk.EventControllerKey()

@@ -53,14 +53,13 @@ class MappingMixin:
     def _setup_button_grid(self: Any) -> None:
         result = self._grid_builder().build()
         self._keyboard_layout_mode = result.keyboard_layout_mode
+        self._action_summary_chars = mapping_action_summary_chars(self.device_layout_kind())
         self._button_widgets.update(result.button_widgets)
+        self._button_grid = result.widget
         self.append(result.widget)
 
     def device_layout_kind(self: Any) -> str:
         return resolve_device_layout_kind(self.device)
-
-    def _mapping_action_summary_chars(self: Any) -> int:
-        return mapping_action_summary_chars(self.device_layout_kind())
 
     def _on_analog_mapping_clicked(
         self: Any,
@@ -124,7 +123,7 @@ class MappingMixin:
 
     def _on_motion_control_manager_changed(self: Any, _dialog: object, _name: str) -> None:
         self._notify_session_reload_async()
-        self._reload_ui()
+        self.refresh_profiles()
 
     def _on_mapping_button_clicked(
         self: Any,
@@ -218,7 +217,7 @@ class MappingMixin:
 
     def _on_superkey_manager_changed(self: Any, _dialog: object, _name: str) -> None:
         self._notify_session_reload_async()
-        self._reload_ui()
+        self.refresh_profiles()
 
     def _show_protected_remap_warning_dialog(
         self: Any,
@@ -452,7 +451,7 @@ class MappingMixin:
             effective_mapping=self._get_effective_mapping_for_button(button_id),
             describe_mapping_for_button=self._describe_mapping,
             describe_passthrough=self._describe_passthrough_output,
-            action_summary_chars=self._mapping_action_summary_chars(),
+            action_summary_chars=self._action_summary_chars,
             describe_analog_passthrough=self._default_output_description,
             describe_default_output=self._default_output_presentation,
             rollover_group=(group := self._rollover_group_for_button(button_id)),

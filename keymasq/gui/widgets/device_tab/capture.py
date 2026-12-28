@@ -38,7 +38,7 @@ class CaptureMixin:
         self.device.evdev_devices.extend(result.evdev_devices)
         self.hardware_manager.save_hardware(self.device)
         self._request_session_async({"command": "reload"}, self._ignore_session_response)
-        self._reload_ui()
+        self._rebuild_controls()
 
     def _on_learn_analog_clicked(self: Any, _button: Gtk.Button | None) -> None:
         LearnAnalogFlow(
@@ -59,7 +59,7 @@ class CaptureMixin:
         self._ensure_analog_evdev_interface(result.source, result.stable_path)
         self.hardware_manager.save_hardware(self.device)
         self._request_session_async({"command": "reload"}, self._ignore_session_response)
-        self._reload_ui()
+        self._rebuild_controls()
 
     def _ensure_analog_evdev_interface(
         self: Any,

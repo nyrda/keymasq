@@ -20,6 +20,8 @@
 - Keymasq now needs Python 3.13, so the Debian package no longer installs on
   Ubuntu 24.04 and distros based on it, such as Linux Mint 22 and Zorin OS 18.
   Existing installs there stay on 0.21.1. Use the AppImage for newer versions.
+- Added support for Python 3.15. The unmaintained `dbus-next` dependency, which
+  fails to import there, is replaced with its maintained fork `dbus-fast`.
 
 ### Fixed
 

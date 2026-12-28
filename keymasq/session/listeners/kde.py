@@ -11,10 +11,10 @@ from collections.abc import Awaitable
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
-from dbus_next.constants import MessageType
-from dbus_next.errors import DBusError
-from dbus_next.message import Message
-from dbus_next.service import ServiceInterface, method
+from dbus_fast.constants import MessageType
+from dbus_fast.errors import DBusError
+from dbus_fast.message import Message
+from dbus_fast.service import ServiceInterface, method
 
 from keymasq.common.types import JsonObject
 from keymasq.session.dbus import SessionDBus, name_has_owner
@@ -742,8 +742,6 @@ class KDEListener(WindowListener):
                 body=[file_path, plugin_name],
             )
         )
-        if reply is None:
-            raise RuntimeError("loadScript failed")
         if reply.message_type == MessageType.ERROR:
             err = str(reply.body[0]) if reply.body else "loadScript failed"
             raise RuntimeError(err)
@@ -765,8 +763,6 @@ class KDEListener(WindowListener):
                 body=[plugin_name],
             )
         )
-        if reply is None:
-            raise RuntimeError("unloadScript failed")
         if reply.message_type == MessageType.ERROR:
             err = str(reply.body[0]) if reply.body else "unloadScript failed"
             raise RuntimeError(err)

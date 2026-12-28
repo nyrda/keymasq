@@ -5,10 +5,10 @@ import logging
 from typing import cast
 
 import pytest
-from dbus_next.constants import MessageType
-from dbus_next.errors import InvalidAddressError
-from dbus_next.message import Message
-from dbus_next.signature import Variant
+from dbus_fast.constants import MessageType
+from dbus_fast.errors import InvalidAddressError
+from dbus_fast.message import Message
+from dbus_fast.signature import Variant
 
 from keymasq.session.dbus import DBUS_INTERFACE, DBUS_PATH, DBUS_SERVICE
 from keymasq.session.mpris import (
@@ -373,7 +373,7 @@ async def test_mpris_playback_changes_do_not_promote_detected_order() -> None:
 
 
 @pytest.mark.asyncio
-async def test_mpris_command_handles_dbus_next_connect_errors() -> None:
+async def test_mpris_command_handles_dbus_fast_connect_errors() -> None:
     dbus = FakeDBusClient(bus_error=InvalidAddressError("bad session bus"))
     controller = MprisController(dbus)  # type: ignore[arg-type]
 

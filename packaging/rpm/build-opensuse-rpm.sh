@@ -19,7 +19,7 @@ fi
 for var_name in \
     RPM_EVDEV_DEP \
     RPM_TOMLI_W_DEP \
-    RPM_DBUS_NEXT_DEP \
+    RPM_DBUS_FAST_DEP \
     RPM_UVLOOP_DEP \
     RPM_XLIB_DEP \
     RPM_PYGOBJECT_DEP \
@@ -69,7 +69,7 @@ Requires: acl
 Requires: python3 >= 3.13
 Requires: ${RPM_EVDEV_DEP}
 Requires: ${RPM_TOMLI_W_DEP}
-Requires: ${RPM_DBUS_NEXT_DEP}
+Requires: ${RPM_DBUS_FAST_DEP}
 Requires: ${RPM_XLIB_DEP}
 Requires: ${RPM_PYGOBJECT_DEP}
 Requires: ${RPM_PYGOBJECT_CAIRO_DEP}

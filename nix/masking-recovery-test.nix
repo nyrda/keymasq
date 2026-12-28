@@ -2,12 +2,12 @@
 # Uses kernel UHID devices to check cleanup after SIGKILL, watchdog expiry,
 # interrupted activation, service stop, package removal, clean reboot, and
 # abrupt power loss.
-{ pkgs, keymasqPackage, keymasqModule }:
+{ pkgs, python, keymasqPackage, keymasqModule }:
 
 let
   vmUser = "masktest";
   runtimeDir = "/run/user/1000";
-  common = import ./masking-test-common.nix { inherit pkgs keymasqPackage keymasqModule; };
+  common = import ./masking-test-common.nix { inherit pkgs python keymasqPackage keymasqModule; };
   inherit (common) testPython control pythonPath;
   holdJob = pkgs.writeShellScript "hold-completed-hardware-job" ''
     if test -e /run/keymasq-test-hold-job; then

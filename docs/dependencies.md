@@ -31,8 +31,9 @@ If you are packaging Keymasq, check the package definitions directly:
 ## Python version
 
 - Minimum supported Python version: `3.13`
+- Newest supported Python version: `3.15`
 
-This is the version in Debian 13. Ubuntu 24.04 ships Python 3.12, so the Debian
+Python 3.13 is the version in Debian 13. Ubuntu 24.04 ships Python 3.12, so the Debian
 package does not install there or on distros based on it.
 
 Keymasq uses the standard library `tomllib` for TOML reads, so it does not
@@ -43,7 +44,7 @@ depend on the older `tomli` package.
 Defined in `pyproject.toml` under `[project].dependencies`:
 
 - `PyGObject>=3.42.0`
-- `dbus-next>=0.2.3`
+- `dbus-fast>=2.44.1`
 - `evdev>=1.7.0`
 - `python-xlib>=0.33`
 - `tomli-w>=1.0.0`
@@ -51,7 +52,7 @@ Defined in `pyproject.toml` under `[project].dependencies`:
 What they are used for:
 
 - `PyGObject`: GTK4 / libadwaita GUI
-- `dbus-next`: session D-Bus access for notifications and compositor/session
+- `dbus-fast`: session D-Bus access for notifications and compositor/session
   integrations, plus system D-Bus access to logind for pre-suspend output cleanup
 - `evdev`: input device access, recording, capture, and remap runtime
 - `python-xlib`: X11 listener support, including cursor position read/write

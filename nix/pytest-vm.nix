@@ -1,5 +1,6 @@
 {
   pkgs,
+  python,
   system,
   keymasqPackage,
   keymasqModule,
@@ -13,9 +14,9 @@ let
   runtimeDir = "/run/user/${toString vmUid}";
   worktreeDir = "/tmp/keymasq-src";
   sessionEnvFile = "/home/${vmUser}/.pytest-vm-session-env";
-  testPython = pkgs.python3.withPackages (
+  testPython = python.withPackages (
     ps: with ps; [
-      dbus-next
+      dbus-fast
       evdev
       pygobject3
       pytest

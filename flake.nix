@@ -45,9 +45,8 @@
             );
         };
       mkPackage =
-        pkgs:
+        pkgs: runtimePython:
         let
-          runtimePython = pkgs.python3;
           runtimePythonPackages = runtimePython.pkgs;
         in
         runtimePythonPackages.buildPythonPackage {
@@ -97,7 +96,7 @@
           propagatedBuildInputs = with runtimePythonPackages; [
             evdev
             tomli-w
-            dbus-next
+            dbus-fast
             uvloop
             xlib
             pygobject3
@@ -144,51 +143,45 @@
           pkgs = mkPkgs system;
         in
         {
-          default = mkPackage pkgs;
+          default = mkPackage pkgs pkgs.python3;
         }
       );
-      listenerVmMatrix =
+      listenerVmMatrixFor =
+        keymasqPackage:
         let
           pkgs = mkPkgs "x86_64-linux";
           compositorVmLib = self.lib.compositorVmLib { inherit pkgs; };
         in
         import ./nix/listener-vm-matrix.nix {
-          inherit pkgs compositorVmLib;
+          inherit pkgs compositorVmLib keymasqPackage;
           system = "x86_64-linux";
-          keymasqPackage = packagesFor.x86_64-linux.default;
           keymasqModule = self.nixosModules.default;
         };
-      pytestVmChecks =
+      # Every VM suite that runs the Nix package, on one Python version.
+      integrationChecksFor =
+        python:
         let
           pkgs = mkPkgs "x86_64-linux";
-        in
-        import ./nix/pytest-vm.nix {
-          inherit pkgs;
           system = "x86_64-linux";
-          keymasqPackage = packagesFor.x86_64-linux.default;
+          keymasqPackage = mkPackage pkgs python;
           keymasqModule = self.nixosModules.default;
+        in
+        (listenerVmMatrixFor keymasqPackage).checks
+        // (import ./nix/pytest-vm.nix {
+          inherit pkgs python system keymasqPackage keymasqModule;
           source = mkCleanSrc pkgs;
+        }).checks
+        // (import ./nix/daemon-session-integration-test.nix {
+          inherit pkgs python system keymasqPackage keymasqModule;
+        }).checks
+        // {
+          masking-recovery-test = import ./nix/masking-recovery-test.nix {
+            inherit pkgs python keymasqPackage keymasqModule;
+          };
+          masking-behavior-test = import ./nix/masking-behavior-test.nix {
+            inherit pkgs python keymasqPackage keymasqModule;
+          };
         };
-      daemonSessionIntegrationChecks =
-        let
-          pkgs = mkPkgs "x86_64-linux";
-        in
-        import ./nix/daemon-session-integration-test.nix {
-          inherit pkgs;
-          system = "x86_64-linux";
-          keymasqPackage = packagesFor.x86_64-linux.default;
-          keymasqModule = self.nixosModules.default;
-        };
-      maskingRecoveryTest = import ./nix/masking-recovery-test.nix {
-        pkgs = mkPkgs "x86_64-linux";
-        keymasqPackage = packagesFor.x86_64-linux.default;
-        keymasqModule = self.nixosModules.default;
-      };
-      maskingBehaviorTest = import ./nix/masking-behavior-test.nix {
-        pkgs = mkPkgs "x86_64-linux";
-        keymasqPackage = packagesFor.x86_64-linux.default;
-        keymasqModule = self.nixosModules.default;
-      };
       appimageTestArtifact = builtins.getEnv "KEYMASQ_APPIMAGE_TEST_ARTIFACT";
       appimageIntegrationChecks =
         if appimageTestArtifact == "" then
@@ -223,7 +216,8 @@
     {
       packages = lib.recursiveUpdate packagesFor {
         x86_64-linux = {
-          listener-vm-tools = listenerVmMatrix.listenerVmTools;
+          listener-vm-tools =
+            (listenerVmMatrixFor packagesFor.x86_64-linux.default).listenerVmTools;
           docshot-tools = docshotVm.docshotTools;
           docshots = docshotVm.docshots;
           docshots-light = docshotVm.docshotsLight;
@@ -242,16 +236,17 @@
 
       checks = {
         x86_64-linux =
-          listenerVmMatrix.checks
-          // pytestVmChecks.checks
-          // daemonSessionIntegrationChecks.checks
-          // {
-            masking-recovery-test = maskingRecoveryTest;
-            masking-behavior-test = maskingBehaviorTest;
-          }
+          integrationChecksFor (mkPkgs "x86_64-linux").python3
           // appimageIntegrationChecks.checks
           // docshotVm.checks;
       };
+
+      # Not under checks, so that `nix flake check` runs each VM suite only once.
+      legacyPackages.x86_64-linux.integrationChecks = lib.genAttrs [
+        "python313"
+        "python314"
+        "python315"
+      ] (name: integrationChecksFor (mkPkgs "x86_64-linux").${name});
 
       nixosModules.default = { config, lib, pkgs, ... }:
         let
@@ -446,11 +441,13 @@
           pkgs = mkPkgs system;
           # The oldest supported Python version.
           devPython = pkgs.python313;
-          mkTestPython =
-            extraPackages:
-            devPython.withPackages (
+          # The newest supported Python version.
+          newestPython = pkgs.python315;
+          mkTestPythonFor =
+            python: extraPackages:
+            python.withPackages (
               ps: [
-                ps.dbus-next
+                ps.dbus-fast
                 ps.evdev
                 ps.tomli-w
                 ps.uvloop
@@ -461,20 +458,54 @@
                 ps.pytest-xdist
               ] ++ extraPackages
             );
+          mkTestPython = mkTestPythonFor devPython;
+          mkCiShell =
+            python:
+            pkgs.mkShell {
+              # Type macros read keyboard layouts through libxkbcommon; the
+              # dynamic loader cannot find Nix store libraries by name.
+              KEYMASQ_LIBXKBCOMMON_PATH = "${pkgs.libxkbcommon}/lib/libxkbcommon.so.0";
+              packages = [
+                (mkTestPythonFor python [ ])
+                pkgs.acl
+                pkgs.systemd
+                # The job sandbox test replaces /run, which holds the NixOS mount wrapper.
+                pkgs.util-linux
+              ];
+            };
+          mkCiGuiShell =
+            python:
+            pkgs.mkShell {
+              # Point gdk-pixbuf at the librsvg loaders cache so SVG icons
+              # (Adwaita theme, GTK4 assets) render correctly inside the
+              # dev shell — matches what wrapGAppsHook4 does for the
+              # installed package.
+              GDK_PIXBUF_MODULE_FILE = "${pkgs.librsvg}/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache";
+              # Type macros read keyboard layouts through libxkbcommon; the
+              # dynamic loader cannot find Nix store libraries by name.
+              KEYMASQ_LIBXKBCOMMON_PATH = "${pkgs.libxkbcommon}/lib/libxkbcommon.so.0";
+
+              packages = [
+                (mkTestPythonFor python [ python.pkgs.pygobject3 ])
+                pkgs.acl
+                pkgs.systemd
+                # The job sandbox test replaces /run, which holds the NixOS mount wrapper.
+                pkgs.util-linux
+                pkgs.gobject-introspection
+                pkgs.gtk4
+                pkgs.libadwaita
+                pkgs.librsvg
+                pkgs.adwaita-icon-theme
+                pkgs.basedpyright
+                pkgs.hicolor-icon-theme
+                pkgs.stylelint
+                pkgs.xorgserver
+              ];
+            };
         in
         {
-          ci = pkgs.mkShell {
-            # Type macros read keyboard layouts through libxkbcommon; the
-            # dynamic loader cannot find Nix store libraries by name.
-            KEYMASQ_LIBXKBCOMMON_PATH = "${pkgs.libxkbcommon}/lib/libxkbcommon.so.0";
-            packages = [
-              (mkTestPython [ ])
-              pkgs.acl
-              pkgs.systemd
-              # The job sandbox test replaces /run, which holds the NixOS mount wrapper.
-              pkgs.util-linux
-            ];
-          };
+          ci = mkCiShell devPython;
+          ci-newest-python = mkCiShell newestPython;
 
           ci-typecheck = pkgs.mkShell {
             packages = [
@@ -483,33 +514,8 @@
             ];
           };
 
-          ci-gui = pkgs.mkShell {
-            # Point gdk-pixbuf at the librsvg loaders cache so SVG icons
-            # (Adwaita theme, GTK4 assets) render correctly inside the
-            # dev shell — matches what wrapGAppsHook4 does for the
-            # installed package.
-            GDK_PIXBUF_MODULE_FILE = "${pkgs.librsvg}/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache";
-            # Type macros read keyboard layouts through libxkbcommon; the
-            # dynamic loader cannot find Nix store libraries by name.
-            KEYMASQ_LIBXKBCOMMON_PATH = "${pkgs.libxkbcommon}/lib/libxkbcommon.so.0";
-
-            packages = [
-              (mkTestPython [ devPython.pkgs.pygobject3 ])
-              pkgs.acl
-              pkgs.systemd
-              # The job sandbox test replaces /run, which holds the NixOS mount wrapper.
-              pkgs.util-linux
-              pkgs.gobject-introspection
-              pkgs.gtk4
-              pkgs.libadwaita
-              pkgs.librsvg
-              pkgs.adwaita-icon-theme
-              pkgs.basedpyright
-              pkgs.hicolor-icon-theme
-              pkgs.stylelint
-              pkgs.xorgserver
-            ];
-          };
+          ci-gui = mkCiGuiShell devPython;
+          ci-gui-newest-python = mkCiGuiShell newestPython;
 
           default = pkgs.mkShell {
             # Point gdk-pixbuf at the librsvg loaders cache so SVG icons
@@ -528,7 +534,7 @@
                 setuptools
                 wheel
                 pip
-                dbus-next
+                dbus-fast
                 evdev
                 tomli-w
                 uvloop

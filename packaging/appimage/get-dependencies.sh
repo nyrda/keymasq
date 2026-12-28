@@ -20,7 +20,7 @@ pacman -Syu --noconfirm --needed \
   python \
   python-build \
   python-cairo \
-  python-dbus-next \
+  python-dbus-fast \
   python-evdev \
   python-gobject \
   python-installer \

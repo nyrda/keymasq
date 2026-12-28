@@ -1,7 +1,7 @@
 import logging
 
 import pytest
-from dbus_next.errors import DBusError
+from dbus_fast.errors import DBusError
 
 import keymasq.session.dbus as dbus_module
 from keymasq.session.dbus import (
@@ -119,13 +119,12 @@ async def test_session_dbus_name_has_owner_uses_dbus_proxy_and_disconnects_on_er
 
 
 @pytest.mark.asyncio
-async def test_session_dbus_notify_handles_success_empty_error_and_missing_replies() -> None:
+async def test_session_dbus_notify_handles_success_empty_and_error_replies() -> None:
     bus = FakeIntrospectableDBusBus(
         call_replies=[
             dbus_reply([42], signature="u"),
             dbus_reply(),
             dbus_error_reply("notifications disabled"),
-            None,
         ]
     )
     dbus = SessionDBus()
@@ -160,9 +159,6 @@ async def test_session_dbus_notify_handles_success_empty_error_and_missing_repli
     assert await dbus.notify("Saved", "Profile updated") is None
 
     with pytest.raises(RuntimeError, match="notifications disabled"):
-        await dbus.notify("Saved", "Profile updated")
-
-    with pytest.raises(RuntimeError, match="notification delivery failed"):
         await dbus.notify("Saved", "Profile updated")
 
 

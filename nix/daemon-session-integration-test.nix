@@ -1,5 +1,6 @@
 {
   pkgs,
+  python,
   system,
   keymasqPackage,
   keymasqModule,
@@ -10,7 +11,7 @@ let
   vmUid = 1000;
   runtimeDir = "/run/user/${toString vmUid}";
   testSource = ./daemon-session-integration-test;
-  testPython = pkgs.python3.withPackages (ps: [ ps.evdev ps.mfusepy ]);
+  testPython = python.withPackages (ps: [ ps.evdev ps.mfusepy ]);
   tomlFormat = pkgs.formats.toml { };
   vmSecurityConfig = {
     daemon_allowed_uids = [ vmUid ];
@@ -261,7 +262,7 @@ let
         )
         try:
             machine.succeed(
-                "PYTHONPATH=${keymasqPackage}/${pkgs.python3.sitePackages} "
+                "PYTHONPATH=${keymasqPackage}/${python.sitePackages} "
                 "${testPython}/bin/python ${testSource}/fuse_scan.py check ${vmUser} /run/keymasq-fuse-test/mount"
             )
         finally:

@@ -3,8 +3,8 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from dbus_next.constants import MessageType
-from dbus_next.message import Message
+from dbus_fast.constants import MessageType
+from dbus_fast.message import Message
 
 
 def dbus_reply(body: list[object] | None = None, *, signature: str = "") -> Message:

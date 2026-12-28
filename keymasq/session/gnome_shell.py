@@ -3,9 +3,9 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import cast
 
-from dbus_next.constants import MessageType
-from dbus_next.message import Message
-from dbus_next.signature import Variant
+from dbus_fast.constants import MessageType
+from dbus_fast.message import Message
+from dbus_fast.signature import Variant
 
 from keymasq.session.dbus import SessionDBus, temporary_session_dbus
 
@@ -88,8 +88,6 @@ async def _call(
     except Exception:
         await dbus.disconnect()
         raise
-    if reply is None:
-        raise GnomeShellDBusError("GNOME Shell DBus call returned no reply")
     if reply.message_type == MessageType.ERROR:
         raise GnomeShellDBusError(_reply_error_message(reply))
     return reply

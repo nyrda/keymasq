@@ -2,9 +2,9 @@ import asyncio
 from typing import Any
 
 import pytest
-from dbus_next.constants import MessageType
-from dbus_next.message import Message
-from dbus_next.signature import Variant
+from dbus_fast.constants import MessageType
+from dbus_fast.message import Message
+from dbus_fast.signature import Variant
 
 from keymasq.session import gnome_shell
 from keymasq.session.dbus import SessionDBus

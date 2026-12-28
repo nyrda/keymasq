@@ -182,7 +182,7 @@ import xml.etree.ElementTree as ET
 from importlib.metadata import version
 
 import cairo
-import dbus_next
+import dbus_fast
 import evdev
 import gi
 import six

@@ -1,10 +1,10 @@
 # Run from the repository root: ./scripts/integration.sh masking-behavior
 # Uses kernel UHID devices to check trials, independent masks, reconnects,
 # remapping, saved choices across reboot, and rejected requests.
-{ pkgs, keymasqPackage, keymasqModule }:
+{ pkgs, python, keymasqPackage, keymasqModule }:
 
 let
-  common = import ./masking-test-common.nix { inherit pkgs keymasqPackage keymasqModule; };
+  common = import ./masking-test-common.nix { inherit pkgs python keymasqPackage keymasqModule; };
   inherit (common) testPython control pythonPath;
   behavior = ./masking-behavior-test/behavior.py;
   usb = import ./masking-behavior-test/usb.nix { inherit testPython; };

@@ -21,7 +21,7 @@ let
 
   docshotPython = pkgs.python3.withPackages (
     ps: with ps; [
-      dbus-next
+      dbus-fast
       evdev
       pygobject3
       tomli-w

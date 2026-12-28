@@ -14,7 +14,7 @@ pkgbase = keymasq
 	depends = python>=3.13
 	depends = python-evdev>=1.7.0
 	depends = python-tomli-w>=1.0.0
-	depends = python-dbus-next>=0.2.3
+	depends = python-dbus-fast>=2.44.1
 	depends = python-uvloop
 	depends = python-xlib>=0.33
 	depends = python-gobject>=3.42.0

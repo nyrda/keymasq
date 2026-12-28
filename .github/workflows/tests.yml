@@ -203,7 +203,9 @@ jobs:
           keymasq_ci_append_pytest_workers pytest_args KEYMASQ_CI_PYTEST_WORKERS auto
 
           if [[ "$FULL_PYTEST" == "true" ]]; then
-            nix develop .#ci -c pytest tests "${pytest_args[@]}" --ignore=tests/gui -m "not gui"
+            for shell in ci ci-newest-python; do
+              nix develop ".#$shell" -c pytest tests "${pytest_args[@]}" --ignore=tests/gui -m "not gui"
+            done
             exit 0
           fi
 
@@ -227,7 +229,9 @@ jobs:
           keymasq_ci_validate_targets "${targets[@]}"
           printf 'pytest targets:\n'
           printf '  %s\n' "${targets[@]}"
-          nix develop .#ci -c pytest "${targets[@]}" "${pytest_args[@]}" -m "not gui"
+          for shell in ci ci-newest-python; do
+            nix develop ".#$shell" -c pytest "${targets[@]}" "${pytest_args[@]}" -m "not gui"
+          done
 
   gui-tests:
     needs: changes
@@ -254,7 +258,8 @@ jobs:
 
       - name: Run GUI pytest
         run: |
-          nix develop .#ci-gui -c bash <<'EOF'
+          for shell in ci-gui ci-gui-newest-python; do
+            nix develop ".#$shell" -c bash <<'EOF'
             set -euo pipefail
             source scripts/ci-targets.sh
             keymasq_ci_validate_targets "${KEYMASQ_GUI_TEST_TARGETS[@]}"
@@ -266,7 +271,8 @@ jobs:
             export GDK_BACKEND=x11
             Xvfb :99 -screen 0 1280x1024x24 >/tmp/keymasq-xvfb.log 2>&1 &
             xvfb_pid=$!
-            trap 'kill "$xvfb_pid" 2>/dev/null || true' EXIT
+            trap 'kill "$xvfb_pid" 2>/dev/null || true; wait "$xvfb_pid" || true' EXIT
             sleep 1
             pytest "${KEYMASQ_GUI_TEST_TARGETS[@]}" "${pytest_args[@]}"
           EOF
+          done

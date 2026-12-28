@@ -21,9 +21,11 @@ class DefaultOutputMixin:
         def loaded(result: GuiTaskResult[list[ResolvedVirtualDevice]]) -> None:
             if result.error is not None:
                 return
+            devices = result.value or []
             self._default_output_templates = {
-                device.output_id: device.template for device in result.value or []
+                device.output_id: device.template for device in devices
             }
+            self._disabled_outputs = {device.output_id for device in devices if not device.enabled}
             for input_id in self._button_widgets:
                 self._update_button_display(input_id)
 
@@ -48,6 +50,8 @@ class DefaultOutputMixin:
         }
         if not sources or control.source and control.source not in sources:
             return None
+        if output_id in getattr(self, "_disabled_outputs", ()):
+            return "Disabled", f"Default → {output_id} (disabled)"
         template = getattr(self, "_default_output_templates", {}).get(output_id)
         if template is None:
             return "Unavailable", f"Default → {output_id} (unavailable)"

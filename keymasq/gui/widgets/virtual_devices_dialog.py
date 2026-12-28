@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 
 import gi
 
@@ -456,6 +457,7 @@ class VirtualDeviceInstanceDialog(Adw.Dialog):
             content_height=540,
         )
         self._on_save = on_save
+        self._enabled = instance.enabled if instance else True
         self._template_ids = [template.id for template in templates]
 
         toolbar = Adw.ToolbarView()
@@ -519,6 +521,7 @@ class VirtualDeviceInstanceDialog(Adw.Dialog):
         data: dict[str, object] = {
             "output_id": self._output_row.get_text(),
             "template": self._template_ids[selected],
+            "enabled": self._enabled,
         }
         for key, row in (
             ("name", self._name_row),
@@ -693,6 +696,12 @@ class VirtualDevicesDialog(Adw.Dialog):
                 tooltip_text=template.label if template else device.template_id,
             )
             box.append(label)
+            enabled = Gtk.Switch(active=device.enabled, valign=Gtk.Align.CENTER)
+            enabled.set_tooltip_text(
+                "Create this virtual device. While off, mappings are kept but send no output."
+            )
+            enabled.connect("notify::active", self._toggle_device, index)
+            box.append(enabled)
             edit = Gtk.Button(icon_name="document-edit-symbolic")
             edit.set_tooltip_text("Edit output")
             edit.connect("clicked", self._edit_device, index)
@@ -863,6 +872,15 @@ class VirtualDevicesDialog(Adw.Dialog):
 
     def _edit_device(self, _button: Gtk.Button, index: int) -> None:
         self._present_device_editor(self._config.devices[index])
+
+    def _toggle_device(self, switch: Gtk.Switch, _param: object, index: int) -> None:
+        devices = list(self._config.devices)
+        devices[index] = replace(devices[index], enabled=switch.get_active())
+        # Rebuilding the rows here would drop keyboard focus from the switch.
+        self._config = replace(self._config, devices=tuple(devices))
+        self._dirty = True
+        self._status.set_text("Unapplied changes")
+        self._apply_button.set_sensitive(not self._applying)
 
     def _remove_device(self, _button: Gtk.Button, index: int) -> None:
         devices = list(self._config.devices)

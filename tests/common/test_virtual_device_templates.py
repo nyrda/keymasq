@@ -10,6 +10,7 @@ from keymasq.common.virtual_device_templates import (
     VirtualDeviceConfigError,
     config_from_json,
     config_to_json,
+    enabled_virtual_devices,
     resolve_virtual_devices,
     template_analog_inputs,
     template_sticks,
@@ -433,3 +434,24 @@ def test_axis_limit_accepts_up_to_sixteen_axes(count: int, accepted: bool) -> No
     assert len(config.templates[0].axes) == count
     # X/Y and RX/RY each pair into one stick. Every other axis stays standalone.
     assert len(template_analog_inputs(config.templates[0])) == count - 2
+
+
+def test_disabled_output_round_trips_and_is_only_resolved_for_editing() -> None:
+    data = _custom_config_data()
+    devices = cast(list[dict[str, object]], data["devices"])
+    devices.append({"output_id": "off", "template": "xbox-360", "enabled": False})
+    config = virtual_device_config_from_toml(data)
+
+    assert config_from_json(config_to_json(config)) == config
+    saved = cast(list[dict[str, object]], config_to_json(config)["devices"])
+    assert "enabled" not in saved[0]
+    assert saved[1]["enabled"] is False
+    assert [item.output_id for item in resolve_virtual_devices(0, config)] == ["space-rig", "off"]
+    assert [item.output_id for item in enabled_virtual_devices(0, config)] == ["space-rig"]
+
+
+def test_enabled_must_be_a_boolean() -> None:
+    with pytest.raises(VirtualDeviceConfigError, match="true or false"):
+        virtual_device_config_from_toml(
+            {"devices": [{"output_id": "pad", "template": "xbox-360", "enabled": "false"}]}
+        )

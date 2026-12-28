@@ -728,9 +728,14 @@ class SharedInputTabsMixin:
         dropdown.set_selected(selected)
         dropdown.connect("notify::selected", self._on_gamepad_output_selected)
         self._gamepad_output_dropdown = dropdown
+        warning = Gtk.Image.new_from_icon_name("dialog-warning-symbolic")
+        warning.add_css_class("warning")
+        self._gamepad_output_warning_icon = warning
         box.append(arrow)
         box.append(dropdown)
+        box.append(warning)
         box.set_visible(False)
+        self._update_gamepad_output_warning()
         return box
 
     def _gamepad_output_choices(self) -> list[tuple[str | None, str]]:
@@ -757,15 +762,23 @@ class SharedInputTabsMixin:
         self._refresh_virtual_device_picker()
 
     def _update_gamepad_output_warning(self) -> None:
+        """Warn beside the output dropdown, or above the picker when there is no dropdown."""
         label = self._gamepad_output_warning_label
-        if label is None:
+        icon = self._gamepad_output_warning_icon
+        if label is None and icon is None:
             return
         message = gamepad_output_unavailable_message(
             self._selected_gamepad_output_id,
             virtual_gamepad_count(),
+            virtual_device_config(),
         )
-        label.set_label(message or "")
-        label.set_visible(bool(message))
+        if icon is not None:
+            icon.set_tooltip_text(message)
+            icon.set_visible(bool(message))
+            message = None
+        if label is not None:
+            label.set_label(message or "")
+            label.set_visible(bool(message))
 
     def _rapidfire_fields(self, *, supported: bool = True) -> dict[str, object]:
         check = getattr(self, "rapidfire_check", None)

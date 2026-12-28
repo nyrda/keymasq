@@ -65,7 +65,16 @@ def _virtual_gamepad_index(output_id: str | None) -> int | None:
         return None
 
 
-def gamepad_output_unavailable_message(output_id: str | None, count: int) -> str | None:
+def gamepad_output_unavailable_message(
+    output_id: str | None,
+    count: int,
+    device_config: VirtualDeviceConfig | None = None,
+) -> str | None:
+    if device_config is not None and device_config.is_disabled(output_id):
+        return (
+            f"{output_id} is switched off. This mapping will be saved, but output will be "
+            "dropped until that virtual device is switched on."
+        )
     index = _virtual_gamepad_index(output_id)
     if index is None:
         return None
@@ -137,7 +146,8 @@ def gamepad_output_choices_for(
         choices.append(
             (
                 device.output_id,
-                f"{device.template.label} ({device.output_id})",
+                f"{device.template.label} ({device.output_id})"
+                f"{'' if device.enabled else ' (disabled)'}",
             )
         )
 
@@ -225,8 +235,9 @@ def update_gamepad_output_warning_label(
     output_id: str | None,
     *,
     count_loader: Callable[[], int] = virtual_gamepad_count,
+    config_loader: Callable[[], VirtualDeviceConfig] = virtual_device_config,
 ) -> str | None:
-    message = gamepad_output_unavailable_message(output_id, count_loader())
+    message = gamepad_output_unavailable_message(output_id, count_loader(), config_loader())
     if label is not None:
         label.set_label(message or "")
         label.set_visible(bool(message))

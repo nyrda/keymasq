@@ -96,6 +96,7 @@ class SessionManager(SessionServerMixin, ConfigWatcherMixin, DaemonConnectionMix
                 layout_error,
             )
         self.virtual_device_config = load_virtual_device_config()
+        self.virtual_device_config_lock = asyncio.Lock()
         self.action_handler: ActionHandler | None = None
         self.running = False
         self._shutdown_event = asyncio.Event()

@@ -222,6 +222,7 @@ class KeySelectorDialog(
         self._gamepad_output_dropdown: Gtk.DropDown | None = None
         self._gamepad_output_header: Gtk.Widget | None = None
         self._gamepad_output_warning_label: Gtk.Label | None = None
+        self._gamepad_output_warning_icon: Gtk.Image | None = None
         self._profile_name_items: list[str] = []
         self._profile_name_populating: bool = False
         self._exec_cmd: str = ""

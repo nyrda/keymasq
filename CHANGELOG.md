@@ -14,6 +14,10 @@
   and apply matching TOML profile presets to the selected profile and device,
   including the bundled **Desktop mouse** gamepad preset. Applying fills only
   unbound and passthrough controls and reuses existing saved analog controls.
+- Added a switch to each output in **Custom virtual devices** that turns the
+  virtual device off without losing its configuration or mappings.
+- Added `keymasq virtual-devices` to list, enable, disable, and toggle custom
+  virtual devices and to set the number of standard virtual gamepads.
 
 ### Changed
 

@@ -99,7 +99,7 @@ class ControllerOutputGroup(Adw.PreferencesGroup):
                 device.output_id,
                 f"Virtual Gamepad {device.output_id.removeprefix('virtual-gamepad-')}"
                 if device.output_id.startswith("virtual-gamepad-")
-                else device.name,
+                else f"{device.name}{'' if device.enabled else ' (disabled)'}",
             )
             for device in devices
         )

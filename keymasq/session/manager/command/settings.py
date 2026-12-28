@@ -1,8 +1,9 @@
 import asyncio
 import logging
+from dataclasses import replace
 from typing import TYPE_CHECKING, cast
 
-from keymasq.common.coercion import coerce_int
+from keymasq.common.coercion import coerce_int, coerce_str
 from keymasq.common.ipc import Command, CommandType
 from keymasq.common.keyboard_layouts import (
     keyboard_layout_choices,
@@ -12,6 +13,7 @@ from keymasq.common.keyboard_layouts import (
 from keymasq.common.settings import GlobalSettings
 from keymasq.common.virtual_device_templates import (
     BUILTIN_VIRTUAL_DEVICE_TEMPLATES,
+    VirtualDeviceConfig,
     VirtualDeviceConfigError,
     config_from_json,
     config_to_json,
@@ -21,6 +23,7 @@ from keymasq.common.virtual_devices import (
     MAX_VIRTUAL_GAMEPADS,
     MIN_VIRTUAL_GAMEPADS,
     clamp_virtual_gamepad_count,
+    is_virtual_gamepad_output_id,
 )
 from keymasq.session.settings import save_global_settings, save_virtual_gamepad_count
 from keymasq.session.virtual_devices import save_virtual_device_config
@@ -61,6 +64,8 @@ async def handle_virtual_gamepad_commands(
         return _virtual_devices_payload(manager)
     if command == "set_virtual_devices":
         return await _set_virtual_devices(manager, request)
+    if command == "set_virtual_device_enabled":
+        return await _set_virtual_device_enabled(manager, request)
     if command == "get_virtual_gamepads":
         return {
             "status": "ok",
@@ -228,7 +233,50 @@ async def _set_virtual_devices(
         config = config_from_json(request.get("config", {}))
     except VirtualDeviceConfigError as exc:
         return {"status": "error", "message": str(exc)}
+    async with manager.virtual_device_config_lock:
+        return await _apply_virtual_device_config(manager, config)
 
+
+async def _set_virtual_device_enabled(
+    manager: "SessionManager",
+    request: JsonObject,
+) -> JsonObject:
+    """Switch one custom output, or toggle it when the request has no ``enabled``."""
+    output_id = coerce_str(request.get("output_id"), "").strip()
+    requested = request.get("enabled")
+    if requested is not None and not isinstance(requested, bool):
+        return {"status": "error", "message": "enabled must be true or false"}
+    if is_virtual_gamepad_output_id(output_id):
+        return {
+            "status": "error",
+            "message": f"{output_id} is a standard virtual gamepad. Change the count instead.",
+        }
+    async with manager.virtual_device_config_lock:
+        config = manager.virtual_device_config
+        current = next((item for item in config.devices if item.output_id == output_id), None)
+        if current is None:
+            return {"status": "error", "message": f"Unknown virtual device: {output_id}"}
+        enabled = not current.enabled if requested is None else requested
+        payload = await _apply_virtual_device_config(
+            manager,
+            replace(
+                config,
+                devices=tuple(
+                    replace(item, enabled=enabled) if item is current else item
+                    for item in config.devices
+                ),
+            ),
+        )
+    if payload.get("status") == "ok":
+        payload["output_id"] = output_id
+        payload["enabled"] = enabled
+    return payload
+
+
+async def _apply_virtual_device_config(
+    manager: "SessionManager",
+    config: VirtualDeviceConfig,
+) -> JsonObject:
     if manager.connected:
         response = await send_daemon_request(
             manager,

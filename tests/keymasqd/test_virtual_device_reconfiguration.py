@@ -14,6 +14,7 @@ from keymasq.common.virtual_device_templates import (
     resolve_virtual_devices,
 )
 from keymasq.keymasqd.runtime import outputs
+from keymasq.keymasqd.runtime.virtual_gamepads import GamepadOutputRouter
 
 
 def test_failed_replacement_preserves_all_existing_outputs(monkeypatch):
@@ -81,3 +82,51 @@ def test_failed_axis_initialization_closes_new_device(monkeypatch):
     with pytest.raises(OSError, match="initial write failed"):
         outputs.create_virtual_device(spec, evdev_mod, lambda output: output)
     device.close.assert_called_once_with()
+
+
+def test_switching_an_output_off_and_on_leaves_other_outputs_connected(monkeypatch):
+    kept, first, second = Mock(), Mock(), Mock()
+    monkeypatch.setattr(
+        outputs, "create_virtual_device", Mock(side_effect=[kept, first, second])
+    )
+    manager: Any = SimpleNamespace(output_state=outputs.OutputRuntimeState())
+
+    def configure(enabled):
+        outputs.configure_virtual_gamepads(
+            manager,
+            0,
+            config=VirtualDeviceConfig(
+                devices=(
+                    VirtualDeviceInstance("kept", LOGITECH_EXTREME_3D_TEMPLATE.id),
+                    VirtualDeviceInstance(
+                        "switched", LOGITECH_EXTREME_3D_TEMPLATE.id, enabled=enabled
+                    ),
+                )
+            ),
+            evdev_mod=Mock(),
+            log=logging.getLogger(__name__),
+            uinput_writer=lambda device: device,
+        )
+        return manager.output_state.virtual_gamepad_uinputs
+
+    assert configure(True) == {"kept": kept, "switched": first}
+    assert configure(False) == {"kept": kept}
+    first.close.assert_called_once_with()
+    assert configure(True) == {"kept": kept, "switched": second}
+    kept.close.assert_not_called()
+
+
+def test_only_unconfigured_outputs_warn_about_dropped_output(caplog):
+    state = outputs.OutputRuntimeState(
+        virtual_device_config=VirtualDeviceConfig(
+            devices=(
+                VirtualDeviceInstance("off", LOGITECH_EXTREME_3D_TEMPLATE.id, enabled=False),
+            )
+        )
+    )
+    router = GamepadOutputRouter(logging.getLogger(__name__))
+    with caplog.at_level(logging.WARNING):
+        assert router.resolve(state, {}, "off") is None
+        assert not caplog.records
+        assert router.resolve(state, {}, "missing") is None
+        assert "missing" in caplog.text

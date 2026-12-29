@@ -221,9 +221,6 @@ class HardwareSettingsDialog(Adw.Dialog):
         run_gui_task(lambda: self._hardware_manager.save_hardware(config), saved)
 
     def _save_connection_macros(self, settings: ConnectionMacroSettings) -> None:
-        # Deleting the device closes this dialog, which saves a pending delay.
-        if self._hardware_manager.get_hardware(self._hardware_config.hardware_id) is None:
-            return
         previous = ConnectionMacroSettings.from_hardware(self._hardware_config)
         settings.apply_to(self._hardware_config)
         # A save in progress notices the change and saves once more.
@@ -233,6 +230,11 @@ class HardwareSettingsDialog(Adw.Dialog):
     def _write_connection_macros(self, previous: ConnectionMacroSettings) -> None:
         config = deepcopy(self._hardware_config)
         self._saving_connection_macros = True
+
+        def save() -> None:
+            # Deleting the device closes this dialog, which saves a pending delay.
+            if self._hardware_manager.get_hardware(config.hardware_id) is not None:
+                self._hardware_manager.save_hardware(config)
 
         def saved(result: GuiTaskResult[None]) -> None:
             self._saving_connection_macros = False
@@ -247,7 +249,7 @@ class HardwareSettingsDialog(Adw.Dialog):
             self._set_status("Connection macros saved.")
             session_request_async({"command": "reload"}, lambda _result: False)
 
-        run_gui_task(lambda: self._hardware_manager.save_hardware(config), saved)
+        run_gui_task(save, saved)
 
     def _remember_mask(self, identity: str, proceed: Callable[[], None]) -> None:
         if identity in self._hardware_config.masking_devices:

@@ -205,10 +205,15 @@ def resolve_presence(inputs: PresenceInputs, *, sys_root: str = "/sys") -> Prese
             for interface_id, path in inputs.grabbed.get(device.hardware_id, ())
             if interface_id
         }
+        model = parse_hardware_model_id(device.hardware_id)
         for index, descriptor in enumerate(device.interfaces):
             if index in claims:
                 continue
-            available = {path: info for path, info in by_path.items() if path not in claimed}
+            available = {
+                path: info
+                for path, info in by_path.items()
+                if path not in claimed and parse_hardware_model_id(info.hardware_id) == model
+            }
             # Hiding a grabbed source can remove the symlink its config names.
             path = grabbed.get(str(descriptor.get("id", "") or "").lower(), "")
             if path not in available:
@@ -247,7 +252,6 @@ def _match_interface(
     sys_root: str,
 ) -> str:
     configured_path = str(descriptor.get("path", "") or "").strip()
-    model = parse_hardware_model_id(hardware_id)
     if not is_native_backend(descriptor.get("backend")) and not is_keymasq_device_path(
         configured_path
     ):
@@ -256,8 +260,7 @@ def _match_interface(
             (
                 info.path
                 for info in available.values()
-                if (configured_path in {info.stable_path, info.path} or info.path == real_path)
-                and parse_hardware_model_id(info.hardware_id) == model
+                if configured_path in {info.stable_path, info.path} or info.path == real_path
             ),
             "",
         )
@@ -273,8 +276,6 @@ def _match_interface(
         info = candidates.pop(path, None)
         if info is None:
             return path  # Native sources are not part of the evdev snapshot.
-        if parse_hardware_model_id(info.hardware_id) != model:
-            continue
         # The resolver falls back to another type with shared capabilities. For a
         # second identical pad, that would be the motion node of the first one.
         if (

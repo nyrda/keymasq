@@ -221,6 +221,9 @@ class HardwareSettingsDialog(Adw.Dialog):
         run_gui_task(lambda: self._hardware_manager.save_hardware(config), saved)
 
     def _save_connection_macros(self, settings: ConnectionMacroSettings) -> None:
+        # Deleting the device closes this dialog, which saves a pending delay.
+        if self._hardware_manager.get_hardware(self._hardware_config.hardware_id) is None:
+            return
         previous = ConnectionMacroSettings.from_hardware(self._hardware_config)
         settings.apply_to(self._hardware_config)
         # A save in progress notices the change and saves once more.

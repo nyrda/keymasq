@@ -135,6 +135,19 @@ async def test_grabbed_source_is_present_when_the_watch_starts_after_hiding(
     assert await harness.scan(node(5)) == [[MODEL]]
 
 
+async def test_grab_that_is_not_released_yet_does_not_claim_another_model(
+    harness: Harness,
+) -> None:
+    harness.manager.grabbed_devices[MODEL] = [
+        SimpleNamespace(interface_id="gamepad", resolved_event_path="/dev/input/event5")  # type: ignore[list-item]
+    ]
+    await harness.watch(first=[interface()])
+    await harness.scan(node(5))
+
+    keyboard = node(5, "keyboard", hardware_id="cafe:0001", vendor_id="cafe", product_id="0001")
+    assert await harness.scan(keyboard) == [[]]
+
+
 async def test_stable_path_of_another_model_is_not_the_device(harness: Harness) -> None:
     await harness.watch(first=[interface(path=BY_ID)])
     other = node(5, stable_path=BY_ID, hardware_id="045e:02ea", product_id="02ea")

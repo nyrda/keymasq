@@ -194,7 +194,8 @@ already connected when `keymasq-session` starts plays the connect macro. Config
 reloads, `keymasqd` restarts, grabs, hiding, and masking play nothing. Use an
 `exec_async` macro event to run a command (see agents/macros.txt). Profile events
 are allowed, unlike in profile activation macros. Identical models take the first
-free hardware ID in the order they connect, so `@2` is not a fixed device.
+free hardware ID in the order they connect, so `@2` is not a fixed device, and
+remapping can assign the IDs differently.
 
 ## Mapping source IDs
 

@@ -6,9 +6,11 @@ from unittest.mock import AsyncMock
 import pytest
 
 from keymasq.common.ipc import Command, CommandType, Response
-from keymasq.common.model.hardware import HardwareConfig
+from keymasq.common.model.core import DeviceType
+from keymasq.common.model.hardware import EvdevDevice, HardwareConfig
 from keymasq.session.manager import device_macros, events
 from keymasq.session.manager.core import SessionManager
+from keymasq.session.manager.profile import runtime_state
 
 PAD = "045e:028e"
 MOUSE = "046d:c08b"
@@ -151,6 +153,34 @@ async def test_reload_only_watches_again_when_hardware_changed(session: Session)
     assert [bool(command.data["devices"]) for command in session.watches()] == [True, False]
 
 
+async def test_event_device_without_an_id_is_watched(session: Session) -> None:
+    config = session.manager.hardware.get_hardware(PAD)
+    assert config is not None
+    config.evdev_devices = [EvdevDevice(f"keymasq:{PAD}", DeviceType.GAMEPAD)]
+
+    await session.manager.device_macros.sync_watch()
+
+    [device] = session.watches()[0].data["devices"]
+    assert [item["path"] for item in device["interfaces"]] == [f"keymasq:{PAD}"]
+
+
+async def test_reload_while_a_session_starts_waits_for_the_last_connected_devices(
+    session: Session,
+) -> None:
+    await session.manager.device_macros.sync_watch()
+    await session.report(PAD)
+    await session.settle()
+    await session.manager.device_macros.save_handoff()
+
+    following = Session()
+    macros = following.manager.device_macros
+    await asyncio.gather(macros.sync_watch(), macros.sync_watch())
+
+    assert len(following.watches()) == 1
+    await following.report(PAD)
+    assert await following.settle() == []
+
+
 @pytest.mark.parametrize("restart", [False, True])
 async def test_daemon_restart_only_plays_macros_for_real_changes(
     session: Session, restart: bool
@@ -211,7 +241,13 @@ async def test_session_started_later_ignores_an_old_handoff(
     assert await later.settle() == ["pad_on"]
 
 
-async def test_stopping_the_session_plays_no_disconnect_macro(session: Session) -> None:
+async def test_stopping_the_session_plays_no_disconnect_macro(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def slow_cleanup(_manager: SessionManager) -> None:
+        await session.settle()
+
+    monkeypatch.setattr(runtime_state, "cancel_all_grab_retries", slow_cleanup)
     await session.manager.device_macros.sync_watch()
     await session.report(PAD)
     await session.settle()

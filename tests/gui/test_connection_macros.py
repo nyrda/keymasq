@@ -95,6 +95,15 @@ def test_closing_the_dialog_saves_a_delay_that_just_changed(settings: Settings) 
     assert settings.saved() == (None, "deleted_macro", 45)
 
 
+def test_closing_the_dialog_does_not_bring_deleted_hardware_back(settings: Settings) -> None:
+    settings.group.delay_row.set_value(45)
+    settings.dialog._hardware_manager.delete_hardware("1234:5678")
+
+    settings.dialog.emit("closed")
+
+    assert settings.pending == []
+
+
 def test_failed_save_restores_the_previous_choice(settings: Settings) -> None:
     settings.group.connect_row._choose("pad_on")
     settings.finish_save(OSError("disk full"))

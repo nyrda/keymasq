@@ -206,6 +206,8 @@ class SessionManager(SessionServerMixin, ConfigWatcherMixin, DaemonConnectionMix
         self._registered_signals.clear()
 
         self._shutdown_event.set()
+        self.device_macros.reset()
+        await self.lifecycle_macros.stop()
         await runtime_state.cancel_all_grab_retries(self)
 
         if self.compositor_state.supervisor_task:
@@ -234,9 +236,6 @@ class SessionManager(SessionServerMixin, ConfigWatcherMixin, DaemonConnectionMix
             with contextlib.suppress(*_TASK_SHUTDOWN_ERRORS):
                 await topology_task
             self.profile_state.topology_refresh_task = None
-
-        self.device_macros.reset()
-        await self.lifecycle_macros.stop()
 
         save_task = self.recording_state.settings_save_task
         if save_task:

@@ -171,13 +171,19 @@ stay connected all the time. To connect one only while its controller is there:
 - Keymasq sees input devices, not batteries or radio links. A wireless receiver
   that keeps its input devices while the mouse or controller is off stays
   connected until you unplug the receiver.
-- Several devices of the same model are told apart as they are for
-  [remapping](troubleshooting.md#duplicate-hardware-cannot-be-identified-reliably):
-  the first one to connect takes the first free hardware ID, starting with those
-  that active profiles use. It keeps that ID until it disconnects. `045e:028e@2`
-  is therefore not a specific controller, and two identical controllers can swap
+- Several devices of the same model
+  [cannot be told apart reliably](troubleshooting.md#duplicate-hardware-cannot-be-identified-reliably).
+  The first one to connect takes the first free hardware ID, starting with those
+  that active profiles use, and keeps it until it disconnects. `045e:028e@2` is
+  therefore not a specific controller, and two identical controllers can swap
   macros after a reconnect or a restart. Devices that use Stable Path with
   distinct links always keep their own.
+- If two identical controllers connect before a profile maps them, remapping can
+  assign their hardware IDs the other way round. Unplugging one then plays the
+  macro of the other.
+- If two identical controllers each have several event devices, such as a gamepad
+  and a motion sensor, these can get mixed up between the two. A connect or
+  disconnect macro can then be missed while the other controller is connected.
 - If only one hardware ID exists for several identical devices, it stays
   connected until the last of them is gone.
 

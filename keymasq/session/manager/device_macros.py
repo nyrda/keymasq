@@ -45,9 +45,14 @@ class DeviceMacros:
         self._synced_hardware: dict[str, object] | None = None
         self._started = False
         self._reconnected = False
+        self._sync_lock = asyncio.Lock()
 
     async def sync_watch(self) -> None:
         """Tell the daemon which devices to report after a connect or config change."""
+        async with self._sync_lock:
+            await self._sync_watch()
+
+    async def _sync_watch(self) -> None:
         if not self.manager.connected:
             return
         hardware: dict[str, object] = dict(self.manager.hardware.snapshot_hardware())
@@ -67,7 +72,7 @@ class DeviceMacros:
         devices = [
             {
                 "hardware_id": config.hardware_id,
-                "interfaces": configured_interface_descriptors(config, None),
+                "interfaces": configured_interface_descriptors(config, None, include_unnamed=True),
             }
             for config in configs
         ]

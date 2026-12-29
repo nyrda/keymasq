@@ -119,11 +119,11 @@ async def test_device_that_left_while_no_session_ran_plays_its_disconnect_macro(
     session.configure(MOUSE, "mouse_on", "mouse_off")
     config = session.manager.hardware.get_hardware(MOUSE)
     assert config is not None
-    config.disconnect_macro_at_start = False
     await session.manager.device_macros.sync_watch()
 
     await session.report()
     assert session.played == []
+    config.disconnect_macro_at_start = False
     await session.report()
 
     assert await session.settle() == ["pad_off"]

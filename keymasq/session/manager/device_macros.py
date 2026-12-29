@@ -67,14 +67,9 @@ class DeviceMacros:
             self._started = True
             await self._load_handoff()
             if wanted:
-                self._missing_since_start.update(
-                    config.hardware_id
-                    for config in configs
-                    if config.disconnect_macro_name
-                    and config.disconnect_macro_at_start
-                    and config.hardware_id not in self._known
-                )
-                self._known.update(config.hardware_id for config in configs)
+                hardware_ids = {config.hardware_id for config in configs}
+                self._missing_since_start = hardware_ids - self._known
+                self._known |= hardware_ids
         if not wanted and not self._watching:
             self._synced_hardware = hardware
             return
@@ -171,7 +166,11 @@ class DeviceMacros:
     def _disconnect(self, hardware_id: str) -> None:
         self._disconnects.pop(hardware_id, None)
         self._connected.discard(hardware_id)
-        self._missing_since_start.discard(hardware_id)
+        if hardware_id in self._missing_since_start:
+            self._missing_since_start.discard(hardware_id)
+            config = self.manager.hardware.get_hardware(hardware_id)
+            if config is None or not config.disconnect_macro_at_start:
+                return
         self._play(hardware_id, "disconnect")
 
     def _play(self, hardware_id: str, transition: Literal["connect", "disconnect"]) -> None:

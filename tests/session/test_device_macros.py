@@ -20,7 +20,7 @@ DELAY_S = 0.1
 @pytest.fixture(autouse=True)
 def fast_delays(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(device_macros, "MIN_DISCONNECT_DELAY_S", DELAY_S)
-    monkeypatch.setattr(device_macros, "RECONNECT_DISCONNECT_DELAY_S", DELAY_S)
+    monkeypatch.setattr(device_macros, "SETTLING_DISCONNECT_DELAY_S", DELAY_S)
     monkeypatch.setattr(device_macros, "CONNECTED_DEVICES_PATH", tmp_path / "run" / "devices.json")
 
 
@@ -111,6 +111,51 @@ async def test_return_within_the_delay_plays_neither_macro(session: Session) -> 
     await session.report(PAD)
 
     assert await session.settle() == ["pad_on"]
+
+
+async def test_device_that_left_while_no_session_ran_plays_its_disconnect_macro(
+    session: Session,
+) -> None:
+    session.configure(MOUSE, "mouse_on", "mouse_off")
+    config = session.manager.hardware.get_hardware(MOUSE)
+    assert config is not None
+    config.disconnect_macro_at_start = False
+    await session.manager.device_macros.sync_watch()
+
+    await session.report()
+    assert session.played == []
+    await session.report()
+
+    assert await session.settle() == ["pad_off"]
+    await session.report()
+    assert await session.settle() == ["pad_off"]
+
+
+async def test_device_that_connects_right_after_the_session_starts_plays_only_connect(
+    session: Session,
+) -> None:
+    await session.manager.device_macros.sync_watch()
+    await session.report()
+    await session.report(PAD)
+
+    assert await session.settle() == ["pad_on"]
+
+
+@pytest.mark.parametrize("restart", [False, True])
+async def test_daemon_loss_right_after_the_start_does_not_lose_the_disconnect_macro(
+    session: Session, restart: bool
+) -> None:
+    await session.manager.device_macros.sync_watch()
+    await session.report()
+    await session.manager._handle_keymasqd_disconnect()
+    if restart:
+        await session.manager.device_macros.save_handoff()
+        session = Session()
+    session.manager.connected = True
+    await session.manager.device_macros.sync_watch()
+    await session.report()
+
+    assert await session.settle() == ["pad_off"]
 
 
 async def test_configured_delay_is_used_when_it_is_longer(session: Session) -> None:

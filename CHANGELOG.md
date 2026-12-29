@@ -20,7 +20,8 @@
   virtual devices and to set the number of standard virtual gamepads.
 - Added **Connect Macro** and **Disconnect Macro** to Hardware Settings. They play
   a saved macro when a device connects or has been gone for a set delay, for
-  example to run a command that turns a virtual gamepad on and off.
+  example to run a command that turns a virtual gamepad on and off. By default the
+  disconnect macro also plays if the device is absent when Keymasq starts.
 
 ### Changed
 

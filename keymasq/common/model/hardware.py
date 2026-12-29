@@ -86,6 +86,7 @@ class HardwareConfig:
     connect_macro_name: str | None = None
     disconnect_macro_name: str | None = None
     disconnect_delay_s: int = DEFAULT_DISCONNECT_DELAY_S
+    disconnect_macro_at_start: bool = True
 
     @property
     def hardware_id(self) -> str:

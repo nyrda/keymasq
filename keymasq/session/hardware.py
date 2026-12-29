@@ -8,7 +8,7 @@ from typing import Any, BinaryIO, cast
 import tomli_w
 
 from keymasq.common import paths
-from keymasq.common.coercion import coerce_float, coerce_int, coerce_str
+from keymasq.common.coercion import coerce_bool, coerce_float, coerce_int, coerce_str
 from keymasq.common.config_files import write_config_atomically
 from keymasq.common.devices import is_gamepad_button_name
 from keymasq.common.model.core import DeviceType
@@ -242,6 +242,7 @@ class HardwareManager:
                 MAX_DISCONNECT_DELAY_S,
                 max(0, coerce_int(hw.get("disconnect_delay_s"), DEFAULT_DISCONNECT_DELAY_S)),
             ),
+            disconnect_macro_at_start=coerce_bool(hw.get("disconnect_macro_at_start"), True),
         )
 
     @staticmethod
@@ -598,6 +599,8 @@ class HardwareManager:
             data["hardware"]["disconnect_macro"] = config.disconnect_macro_name
         if config.disconnect_delay_s != DEFAULT_DISCONNECT_DELAY_S:
             data["hardware"]["disconnect_delay_s"] = config.disconnect_delay_s
+        if not config.disconnect_macro_at_start:
+            data["hardware"]["disconnect_macro_at_start"] = False
 
         if config.image:
             data["hardware"]["image"] = config.image

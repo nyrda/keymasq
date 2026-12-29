@@ -804,6 +804,7 @@ def test_connection_macros_are_only_stored_when_used(temp_config_dir) -> None:
     config.connect_macro_name = "pad_on"
     config.disconnect_macro_name = "pad_off"
     config.disconnect_delay_s = 30
+    config.disconnect_macro_at_start = False
     manager.save_hardware(config)
 
     assert HardwareManager().get_hardware("1234:5678") == config

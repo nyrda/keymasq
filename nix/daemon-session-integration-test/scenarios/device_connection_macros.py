@@ -87,6 +87,12 @@ def run(ctx: ScenarioContext) -> None:
         expect_unchanged(expected, DELAY_S - 2)
         expected.append("disconnect")
         expect(expected)
+
+        # The device may have left while no session was running.
+        ctx.restart_session()
+        expect_unchanged(expected, 6)
+        expected.append("disconnect")
+        expect(expected)
     finally:
         if source is not None:
             source.close()

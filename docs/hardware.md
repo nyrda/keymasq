@@ -128,6 +128,12 @@ Settings:
   neither macro plays, which covers a loose cable or a Bluetooth controller that
   briefly loses its connection. Even at 0, Keymasq waits about 2 seconds, because
   turning device masking on or off can reconnect the device for a moment.
+- **Play Disconnect Macro at Startup** is on by default. If the device is absent
+  when `keymasq-session` starts, the disconnect macro plays after the delay, but
+  not before 10 seconds. The device may have left while Keymasq was not running,
+  for example after a shutdown, a crash or a power loss. Turn this off for a macro
+  that should only play when you really disconnect the device, such as one that
+  shows a notification.
 
 Click a macro row to search the Macro Library and choose a saved macro. The clear
 button on the row removes it.
@@ -162,7 +168,8 @@ stay connected all the time. To connect one only while its controller is there:
   plays the next time the device connects.
 - Grabbing or releasing a device, switching profiles, hiding its original input
   and [device masking](hardware-masking.md) do not count.
-- No disconnect macro plays when you log out or stop the session.
+- No disconnect macro plays when you log out or stop the session. With **Play
+  Disconnect Macro at Startup**, it plays at the next start if the device is gone.
 - After waking from sleep, a device that has not returned within the delay
   counts as disconnected.
 
@@ -284,6 +291,8 @@ evdev_code = 0
   [Connection macros](#connection-macros)
 - `disconnect_delay_s`: whole seconds a device must be gone before
   `disconnect_macro` plays, from 0 to 3600. Defaults to 10
+- `disconnect_macro_at_start`: play `disconnect_macro` when the device is absent
+  at session start. Defaults to `true`
 
 `[hardware.evdev].devices`
 

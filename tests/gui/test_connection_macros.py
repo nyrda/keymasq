@@ -108,10 +108,12 @@ def test_unfinished_saves_do_not_bring_deleted_hardware_back(settings: Settings)
 
 
 def test_failed_save_restores_the_previous_choice(settings: Settings) -> None:
-    settings.group.connect_row._choose("pad_on")
+    settings.group.at_start_row.set_active(False)
+    assert settings.hardware.disconnect_macro_at_start is False
     settings.finish_save(OSError("disk full"))
 
-    assert settings.group.connect_row.macro_name is None
-    assert settings.hardware.connect_macro_name is None
+    assert settings.group.at_start_row.get_active() is True
+    assert settings.hardware.disconnect_macro_at_start is True
+    assert settings.pending == []
     assert "disk full" in settings.dialog._status_label.get_label()
     assert settings.reloads() == 0

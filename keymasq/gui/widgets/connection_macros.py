@@ -24,17 +24,22 @@ class ConnectionMacroSettings:
     connect_macro_name: str | None = None
     disconnect_macro_name: str | None = None
     disconnect_delay_s: int = DEFAULT_DISCONNECT_DELAY_S
+    disconnect_macro_at_start: bool = True
 
     @classmethod
     def from_hardware(cls, config: HardwareConfig) -> "ConnectionMacroSettings":
         return cls(
-            config.connect_macro_name, config.disconnect_macro_name, config.disconnect_delay_s
+            config.connect_macro_name,
+            config.disconnect_macro_name,
+            config.disconnect_delay_s,
+            config.disconnect_macro_at_start,
         )
 
     def apply_to(self, config: HardwareConfig) -> None:
         config.connect_macro_name = self.connect_macro_name
         config.disconnect_macro_name = self.disconnect_macro_name
         config.disconnect_delay_s = self.disconnect_delay_s
+        config.disconnect_macro_at_start = self.disconnect_macro_at_start
 
 
 class ConnectionMacrosGroup(Adw.PreferencesGroup):
@@ -67,10 +72,15 @@ class ConnectionMacrosGroup(Adw.PreferencesGroup):
                 lower=0, upper=MAX_DISCONNECT_DELAY_S, step_increment=1, page_increment=10
             ),
         )
-        for row in (self.connect_row, self.disconnect_row, self.delay_row):
+        self.at_start_row = Adw.SwitchRow(
+            title="Play Disconnect Macro at Startup",
+            subtitle="If this device is absent when the Keymasq session starts.",
+        )
+        for row in (self.connect_row, self.disconnect_row, self.delay_row, self.at_start_row):
             self.add(row)
         self.show_settings(settings)
         self.delay_row.connect("notify::value", self._on_delay_changed)
+        self.at_start_row.connect("notify::active", self._on_at_start_changed)
 
     def show_settings(self, settings: ConnectionMacroSettings) -> None:
         self._settings = settings
@@ -79,6 +89,7 @@ class ConnectionMacrosGroup(Adw.PreferencesGroup):
         self._updating = True
         try:
             self.delay_row.set_value(settings.disconnect_delay_s)
+            self.at_start_row.set_active(settings.disconnect_macro_at_start)
         finally:
             self._updating = False
 
@@ -94,10 +105,15 @@ class ConnectionMacrosGroup(Adw.PreferencesGroup):
             self.connect_row.macro_name,
             self.disconnect_row.macro_name,
             int(self.delay_row.get_value()),
+            self.at_start_row.get_active(),
         )
 
     def _on_macro_changed(self, _name: str | None) -> None:
         self._save_changes()
+
+    def _on_at_start_changed(self, _row: Adw.SwitchRow, _param: object) -> None:
+        if not self._updating:
+            self._save_changes()
 
     def _on_delay_changed(self, _row: Adw.SpinRow, _param: object) -> None:
         if self._updating:

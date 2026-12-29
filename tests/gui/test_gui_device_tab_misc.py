@@ -2309,16 +2309,21 @@ def test_key_selector_dialog_gamepad_default_warns_when_virtual_count_zero(monke
     assert dialog._gamepad_output_warning_label.get_label() == "No virtual gamepads are configured."
 
 
-def test_key_selector_dialog_explicit_missing_virtual_output_warns(monkeypatch):
+def test_key_selector_dialog_warns_beside_the_selected_unavailable_output(monkeypatch):
     gi.require_version("Gtk", "4.0")
     from gi.repository import Gtk
 
     from keymasq.common.model.core import ActionType
     from keymasq.common.model.actions import MappingAction
+    from keymasq.common.virtual_device_templates import VirtualDeviceConfig, VirtualDeviceInstance
     import keymasq.gui.widgets.key_selector.tabs as dialog_module
     from keymasq.gui.widgets.key_selector.dialog import KeySelectorDialog
 
     monkeypatch.setattr(dialog_module, "virtual_gamepad_count", lambda: 1)
+    config = VirtualDeviceConfig(
+        devices=(VirtualDeviceInstance("pad", "logitech-extreme-3d-pro", enabled=False),)
+    )
+    monkeypatch.setattr(dialog_module, "virtual_device_config", lambda: config)
     monkeypatch.setattr(
         dialog_module,
         "HardwareManager",
@@ -2338,11 +2343,21 @@ def test_key_selector_dialog_explicit_missing_virtual_output_warns(monkeypatch):
     assert ("virtual-gamepad-3", "virtual-gamepad-3 (unavailable)") in (
         dialog._gamepad_output_choices()
     )
-    assert dialog._gamepad_output_warning_label is not None
-    assert dialog._gamepad_output_warning_label.get_visible() is True
-    assert "virtual-gamepad-3 is not configured" in (
-        dialog._gamepad_output_warning_label.get_label()
-    )
+    icon = dialog._gamepad_output_warning_icon
+    label = dialog._gamepad_output_warning_label
+    assert icon is not None and label is not None
+    assert icon.get_parent() is dialog._gamepad_output_header
+    assert icon.get_visible()
+    assert "virtual-gamepad-3 is not configured" in icon.get_tooltip_text()
+    assert not label.get_visible()
+
+    dialog._gamepad_output_dropdown.set_selected(dialog._gamepad_output_ids.index(None))
+    assert not icon.get_visible()
+
+    dialog._gamepad_output_dropdown.set_selected(dialog._gamepad_output_ids.index("pad"))
+    assert icon.get_visible()
+    assert "pad is switched off" in icon.get_tooltip_text()
+    assert not label.get_visible()
 
 
 def test_key_selector_dialog_explicit_first_virtual_output_uses_default_choice(monkeypatch):

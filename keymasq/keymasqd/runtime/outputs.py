@@ -11,7 +11,7 @@ from evdev.uinput import UInputError
 from keymasq.common.virtual_device_templates import (
     ResolvedVirtualDevice,
     VirtualDeviceConfig,
-    resolve_virtual_devices,
+    enabled_virtual_devices,
 )
 from keymasq.common.virtual_devices import (
     DEFAULT_VIRTUAL_GAMEPADS,
@@ -372,7 +372,7 @@ def configure_virtual_gamepads(
         config = cast(VirtualDeviceConfig, output_state.virtual_device_config)
     current = cast(dict[str, ClosableUInput], output_state.virtual_gamepad_uinputs)
     current_specs = cast(dict[str, ResolvedVirtualDevice], output_state.virtual_device_specs)
-    desired = {device.output_id: device for device in resolve_virtual_devices(count, config)}
+    desired = {device.output_id: device for device in enabled_virtual_devices(count, config)}
     desired_ids = set(desired)
 
     prepared: dict[str, ClosableUInput] = {}

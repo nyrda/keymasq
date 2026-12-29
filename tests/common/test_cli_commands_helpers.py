@@ -7,6 +7,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from keymasq.cli import commands
+from keymasq.cli.__main__ import main as cli_main
 
 
 def test_profile_kind_variants() -> None:
@@ -697,3 +698,83 @@ def test_type_cli_print_json_compiles_for_layout(monkeypatch: pytest.MonkeyPatch
 
     macro = json.loads(capsys.readouterr().out)
     assert macro["events"][0]["code"] == evdev.ecodes.KEY_Y
+
+
+@pytest.mark.parametrize(
+    ("arguments", "request_payload", "response", "output"),
+    [
+        (
+            ["enable", "pad"],
+            {"command": "set_virtual_device_enabled", "output_id": "pad", "enabled": True},
+            {"status": "ok", "enabled": True},
+            "pad is now enabled\n",
+        ),
+        (
+            ["disable", "pad"],
+            {"command": "set_virtual_device_enabled", "output_id": "pad", "enabled": False},
+            {"status": "ok", "enabled": False},
+            "pad is now disabled\n",
+        ),
+        (
+            ["toggle", "pad"],
+            {"command": "set_virtual_device_enabled", "output_id": "pad"},
+            {"status": "ok", "enabled": False},
+            "pad is now disabled\n",
+        ),
+        (
+            ["count"],
+            {"command": "get_virtual_gamepads"},
+            {"status": "ok", "count": 1},
+            "Standard virtual gamepads: 1\n",
+        ),
+        (
+            ["count", "0"],
+            {"command": "set_virtual_gamepads", "count": 0},
+            {"status": "ok", "count": 0},
+            "Standard virtual gamepads: 0\n",
+        ),
+    ],
+)
+def test_virtual_devices_cli_requests(
+    session_socket: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    arguments: list[str],
+    request_payload: dict[str, object],
+    response: dict[str, object],
+    output: str,
+) -> None:
+    session_socket.recv.side_effect = [(json.dumps(response) + "\n").encode()]
+    monkeypatch.setattr("sys.argv", ["keymasq", "virtual-devices", *arguments])
+
+    cli_main()
+
+    assert json.loads(session_socket.sendall.call_args.args[0]) == request_payload
+    assert capsys.readouterr().out == output
+
+
+def test_virtual_devices_cli_lists_count_and_switch_state(
+    session_socket: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    config = {
+        "devices": [
+            {"output_id": "pad", "template": "xbox-360"},
+            {"output_id": "stick", "template": "logitech-extreme-3d-pro", "enabled": False},
+        ]
+    }
+    session_socket.recv.side_effect = [
+        (json.dumps({"status": "ok", "config": config}) + "\n").encode(),
+        b'{"status":"ok","count":2}\n',
+    ]
+    monkeypatch.setattr("sys.argv", ["keymasq", "virtual-devices", "list"])
+
+    cli_main()
+
+    assert capsys.readouterr().out == (
+        "Standard virtual gamepads: 2\n"
+        "Custom virtual devices:\n"
+        "  [on ] pad (template=xbox-360)\n"
+        "  [off] stick (template=logitech-extreme-3d-pro)\n"
+    )

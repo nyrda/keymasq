@@ -15,6 +15,7 @@ from keymasq.common.types import JsonObject
 from keymasq.common.virtual_device_templates import (
     XBOX_360_TEMPLATE,
     ResolvedVirtualDevice,
+    VirtualDeviceConfig,
     template_analog_inputs,
     template_output_axes,
 )
@@ -253,6 +254,9 @@ class GamepadOutputRouter:
             return target
 
         self._virtual_targets.pop(resolved_id, None)
+        config = getattr(output_state, "virtual_device_config", None)
+        if isinstance(config, VirtualDeviceConfig) and config.is_disabled(resolved_id):
+            return None
         devices = grabbed_devices.get(resolved_id)
         if not devices:
             self._warn(resolved_id, "target hardware is not grabbed", context, explicit)

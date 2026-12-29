@@ -94,6 +94,33 @@ keymasq profiles toggle <profile_name>
 | `disable <name>` | Disable a profile |
 | `toggle <name>` | Toggle profile enabled state |
 
+### virtual-devices
+
+Switch custom virtual devices and set the number of standard virtual gamepads.
+
+```bash
+keymasq virtual-devices list
+keymasq virtual-devices enable <output_id>
+keymasq virtual-devices disable <output_id>
+keymasq virtual-devices toggle <output_id>
+keymasq virtual-devices count
+keymasq virtual-devices count 2
+```
+
+| Subcommand | Description |
+|---|---|
+| `list` | Show the standard gamepad count and each custom output with its state |
+| `enable <output_id>` | Create a custom virtual device |
+| `disable <output_id>` | Remove a custom virtual device and keep its configuration and mappings |
+| `toggle <output_id>` | Switch a custom virtual device to the other state |
+| `count [0-4]` | Show or set the number of standard virtual gamepads |
+
+Changes apply immediately and persist across restarts. `enable` returns after
+the virtual device exists, so you can run it right before starting a game. If
+`keymasqd` is not connected, the command saves the change and prints a warning. The
+standard `virtual-gamepad-N` outputs have no individual switch. Use `count` for
+them. See [Switching an output off](gamepad.md#switching-an-output-off).
+
 ### mpris
 
 Control tracked MPRIS media players with Keymasq's media policy.

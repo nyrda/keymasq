@@ -463,3 +463,59 @@ def test_numbered_buttons_avoid_stick_ids(dialog_module):
     assert dialog._button_rows[-1].id_row.get_text() == "extra-button-1-2"
     dialog._save(None)
     assert len(saved) == 1
+
+
+def _switches(widget):
+    from gi.repository import Gtk
+
+    found = [widget] if isinstance(widget, Gtk.Switch) else []
+    child = widget.get_first_child()
+    while child is not None:
+        found.extend(_switches(child))
+        child = child.get_next_sibling()
+    return found
+
+
+def test_output_switch_is_applied_and_survives_editing(dialog_module, monkeypatch):
+    from keymasq.common.virtual_device_templates import (
+        XBOX_360_TEMPLATE_ID,
+        VirtualDeviceInstance,
+        config_from_json,
+    )
+
+    editors = []
+    requests = []
+    monkeypatch.setattr(
+        dialog_module.VirtualDeviceInstanceDialog,
+        "present",
+        lambda self, parent: editors.append(self),
+    )
+    monkeypatch.setattr(
+        dialog_module,
+        "session_request_async",
+        lambda payload, callback, **kwargs: requests.append(payload),
+    )
+    dialog = dialog_module.VirtualDevicesDialog()
+    dialog._set_config(
+        devices=[
+            VirtualDeviceInstance("one", XBOX_360_TEMPLATE_ID),
+            VirtualDeviceInstance("two", XBOX_360_TEMPLATE_ID),
+        ]
+    )
+    dialog._dirty = False
+    dialog._rebuild()
+
+    _switches(dialog._devices_list)[1].set_active(False)
+    assert dialog._dirty
+    assert dialog._apply_button.get_sensitive()
+
+    dialog._edit_device(None, 1)
+    editors[-1]._name_row.set_text("Renamed")
+    editors[-1]._save(None)
+    assert [switch.get_active() for switch in _switches(dialog._devices_list)] == [True, False]
+
+    dialog._apply(None)
+    assert config_from_json(requests[-1]["config"]).devices == (
+        VirtualDeviceInstance("one", XBOX_360_TEMPLATE_ID),
+        VirtualDeviceInstance("two", XBOX_360_TEMPLATE_ID, name="Renamed", enabled=False),
+    )

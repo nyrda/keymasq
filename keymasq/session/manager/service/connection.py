@@ -19,26 +19,27 @@ class DaemonConnectionMixin:
         if not self.connected:
             return
         try:
-            response = await self.client.send_command(
-                Command(
-                    command=CommandType.SET_VIRTUAL_GAMEPADS,
-                    data={
-                        "count": int(self.virtual_gamepad_count),
-                        "virtual_devices": config_to_json(self.virtual_device_config),
-                    },
+            async with self.virtual_output_lock:
+                response = await self.client.send_command(
+                    Command(
+                        command=CommandType.SET_VIRTUAL_GAMEPADS,
+                        data={
+                            "count": int(self.virtual_gamepad_count),
+                            "virtual_devices": config_to_json(self.virtual_device_config),
+                        },
+                    )
                 )
-            )
-            if response.status == "ok" and isinstance(response.data, dict):
-                data = cast(JsonObject, response.data)
-                raw_count = data.get("count", self.virtual_gamepad_count)
-                if isinstance(raw_count, (int, float, str)):
-                    try:
-                        self.virtual_gamepad_count = max(0, int(raw_count))
-                    except (TypeError, ValueError, OverflowError):
-                        log.warning(
-                            "Ignoring malformed virtual gamepad count from keymasqd: %r",
-                            raw_count,
-                        )
+                if response.status == "ok" and isinstance(response.data, dict):
+                    data = cast(JsonObject, response.data)
+                    raw_count = data.get("count", self.virtual_gamepad_count)
+                    if isinstance(raw_count, (int, float, str)):
+                        try:
+                            self.virtual_gamepad_count = max(0, int(raw_count))
+                        except (TypeError, ValueError, OverflowError):
+                            log.warning(
+                                "Ignoring malformed virtual gamepad count from keymasqd: %r",
+                                raw_count,
+                            )
         except OSError as exc:
             log.warning("Failed to configure virtual gamepads in keymasqd: %s", exc)
 

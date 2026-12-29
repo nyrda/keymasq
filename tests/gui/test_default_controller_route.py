@@ -252,3 +252,49 @@ def test_device_selector_defaults_to_hardware_output(
     assert (dialog._gamepad_output_ids[selected] or "virtual-gamepad-1") == (
         expected_output or "virtual-gamepad-1"
     )
+
+
+def test_disabled_output_stays_selectable_and_is_labelled(monkeypatch):
+    from keymasq.common.virtual_device_templates import VirtualDeviceConfig, VirtualDeviceInstance
+    from keymasq.gui.session_client import GuiTaskResult
+    from keymasq.gui.widgets import controller_output
+    from keymasq.gui.widgets.device_tab import default_output
+    from keymasq.gui.widgets.gamepad_output_choices import (
+        gamepad_output_choices_for,
+        gamepad_output_unavailable_message,
+    )
+
+    config = VirtualDeviceConfig(
+        devices=(
+            VirtualDeviceInstance("pad", "xbox-360", name="Pad", enabled=False),
+            VirtualDeviceInstance("virtual-gamepad-spare", "xbox-360", name="Spare", enabled=False),
+        )
+    )
+    for module in (controller_output, default_output):
+        monkeypatch.setattr(module, "virtual_gamepad_count", lambda: 0)
+        monkeypatch.setattr(module, "virtual_device_config", lambda: config)
+        monkeypatch.setattr(
+            module, "run_gui_task", lambda worker, cb: cb(GuiTaskResult(value=worker()))
+        )
+
+    group = controller_output.ControllerOutputGroup("pad")
+    assert group.output_id == "pad"
+    assert group.row.get_selected_item().get_string() == "Pad (disabled)"
+    group.row.set_selected(group._ids.index("virtual-gamepad-spare"))
+    assert group.row.get_selected_item().get_string() == "Spare (disabled)"
+
+    choices = dict(gamepad_output_choices_for("pad", 0, [], config))
+    assert choices["pad"].endswith("(pad) (disabled)")
+    assert "switched off" in (gamepad_output_unavailable_message("pad", 0, config) or "")
+
+    hardware = HardwareConfig(
+        "1234",
+        "5678",
+        "Controller",
+        [EvdevDevice("/dev/input/event0", DeviceType.GAMEPAD, "pad")],
+        [ButtonDefinition("south", "South", "btn_south", source="pad")],
+    )
+    hardware.default_output = "pad"
+    tab = DeviceTab(hardware, None, demo_mode=True)
+    tab._refresh_default_output_templates()
+    assert tab._default_output_description(hardware.buttons[0]) == "Default → pad (disabled)"

@@ -6,6 +6,7 @@ from keymasq.common.macro_compile import (
     DEFAULT_TYPE_MACRO_DOWN_MS,
     DEFAULT_TYPE_MACRO_PAUSE_MS,
 )
+from keymasq.common.virtual_devices import MAX_VIRTUAL_GAMEPADS, MIN_VIRTUAL_GAMEPADS
 
 
 def _positive_float(value: str) -> float:
@@ -229,6 +230,36 @@ def main() -> None:
     toggle_parser.add_argument("profile_name", help="Profile name")
     _add_json_output(toggle_parser)
 
+    virtual_parser = subparsers.add_parser(
+        "virtual-devices",
+        help="Switch custom virtual devices and set the virtual gamepad count",
+    )
+    virtual_sub = virtual_parser.add_subparsers(dest="virtual_command", required=True)
+
+    virtual_list_parser = virtual_sub.add_parser("list", help="List virtual devices")
+    _add_json_output(virtual_list_parser)
+
+    for name, help_text in (
+        ("enable", "Switch a custom virtual device on"),
+        ("disable", "Switch a custom virtual device off and keep its configuration"),
+        ("toggle", "Toggle a custom virtual device"),
+    ):
+        virtual_switch_parser = virtual_sub.add_parser(name, help=help_text)
+        virtual_switch_parser.add_argument("output_id", help="Output ID, as shown by list")
+        _add_json_output(virtual_switch_parser)
+
+    virtual_count_parser = virtual_sub.add_parser(
+        "count", help="Show or set the number of standard virtual gamepads"
+    )
+    virtual_count_parser.add_argument(
+        "count",
+        nargs="?",
+        type=int,
+        choices=range(MIN_VIRTUAL_GAMEPADS, MAX_VIRTUAL_GAMEPADS + 1),
+        help="New number of standard virtual gamepads; shows the current one when omitted",
+    )
+    _add_json_output(virtual_count_parser)
+
     masking_parser = subparsers.add_parser(
         "masking",
         help="Hardware masking",
@@ -350,6 +381,17 @@ def main() -> None:
             exclude=args.exclude,
             json_output=json_output,
         )
+    elif args.command == "virtual-devices":
+        if args.virtual_command == "list":
+            commands.list_virtual_devices_cli(json_output=json_output)
+        elif args.virtual_command == "count":
+            commands.virtual_gamepad_count_cli(args.count, json_output=json_output)
+        else:
+            commands.switch_virtual_device_cli(
+                args.output_id,
+                {"enable": True, "disable": False}.get(args.virtual_command),
+                json_output=json_output,
+            )
     elif args.command == "masking":
         from keymasq.cli import masking
 

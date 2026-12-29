@@ -704,6 +704,63 @@ def list_profiles_cli(*, json_output: bool = False) -> None:
             print(f"    mappings: {mapping_count}")
 
 
+def list_virtual_devices_cli(*, json_output: bool = False) -> None:
+    result = _request_or_error({"command": "get_virtual_devices"})
+    if result.get("status") == "ok":
+        gamepads = _request_or_error({"command": "get_virtual_gamepads"})
+        if gamepads.get("status") == "ok":
+            result["virtual_gamepad_count"] = gamepads.get("count")
+        else:
+            result = gamepads
+    if _handled_json_or_error(result, json_output):
+        return
+
+    print(f"Standard virtual gamepads: {result.get('virtual_gamepad_count')}")
+    config = cast(JsonObject, result.get("config") or {})
+    devices = cast(list[JsonObject], config.get("devices") or [])
+    if not devices:
+        print("No custom virtual devices")
+        return
+    print("Custom virtual devices:")
+    for device in devices:
+        state = "on" if device.get("enabled", True) else "off"
+        print(f"  [{state:3}] {device.get('output_id')} (template={device.get('template')})")
+
+
+def switch_virtual_device_cli(
+    output_id: str,
+    enabled: bool | None,
+    *,
+    json_output: bool = False,
+) -> None:
+    """Switch a custom virtual device, or toggle it when ``enabled`` is None."""
+    payload: JsonObject = {"command": "set_virtual_device_enabled", "output_id": output_id}
+    if enabled is not None:
+        payload["enabled"] = enabled
+    result = _request_or_error(payload)
+    if _handled_json_or_error(result, json_output):
+        return
+    print(f"{output_id} is now {'enabled' if result.get('enabled') else 'disabled'}")
+    _print_warning(result)
+
+
+def virtual_gamepad_count_cli(count: int | None, *, json_output: bool = False) -> None:
+    result = _request_or_error(
+        {"command": "get_virtual_gamepads"}
+        if count is None
+        else {"command": "set_virtual_gamepads", "count": count}
+    )
+    if _handled_json_or_error(result, json_output):
+        return
+    print(f"Standard virtual gamepads: {result.get('count')}")
+    _print_warning(result)
+
+
+def _print_warning(result: JsonObject) -> None:
+    if result.get("warning"):
+        print(f"Warning: {result['warning']}", file=sys.stderr)
+
+
 def set_profile_state_cli(command: str, profile_name: str, *, json_output: bool = False) -> None:
     result = _request_or_error(
         {

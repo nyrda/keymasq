@@ -530,6 +530,9 @@ layout = "us"
 The `[keyboard]` table holds the keyboard layout used for type macros; see
 [Type macro template](macros.md#type-macro-template).
 
+You can also change the count with
+[`keymasq virtual-devices count`](cli.md#virtual-devices).
+
 If Keymasq cannot write the setting to disk, the requested count remains active
 for the current session and Keymasq warns that it may revert after a restart.
 
@@ -597,6 +600,32 @@ the template's named sticks instead of assuming two gamepad sticks.
 Use **Add output** on a template to create a controller from it. The output
 dialog selects that template and suggests an unused output ID. Identity overrides
 are optional and otherwise inherit the template's values.
+
+#### Switching an output off
+
+Each output has a switch in **Custom virtual devices**. While it is off, games
+do not see the virtual device. Its template, identity overrides, mappings, and
+default controller routes are kept and work again when you switch it back on.
+The output pickers mark it as **(disabled)**.
+
+Mappings to a disabled output send nothing. A controller whose default output is
+disabled also sends nothing to games for its unmapped controls, and does not
+fall back to passthrough. Disabled outputs count towards the limit of four
+custom outputs. Other outputs stay connected when you switch one, but Keymasq
+releases buttons and axes that are held at that moment.
+
+Virtual devices stay connected when the physical controller disconnects or goes
+to sleep, so a game keeps its controller. To have one only for certain games,
+switch it from the command line. In Steam, set the game's launch options to:
+
+```
+keymasq virtual-devices enable flight-stick; %command%; keymasq virtual-devices disable flight-stick
+```
+
+You can also bind `keymasq virtual-devices toggle flight-stick` to a key with an
+[Execute Shell Command](actions.md#execute-shell-command) action.
+
+#### Applying changes
 
 When applying changes, Keymasq prepares replacement outputs before removing the
 old ones. If creating or initializing a replacement fails, the existing outputs
@@ -678,6 +707,9 @@ by ID and does not contain copies of them. This creates a flight stick output:
 output_id = "flight-stick"
 template = "logitech-extreme-3d-pro"
 ```
+
+Add `enabled = false` to keep an output configured without creating its virtual
+device.
 
 Identity fields can be overridden per output:
 
@@ -774,7 +806,8 @@ Valid values:
 
 If `output_id` is omitted, output goes to `virtual-gamepad-1`. If the
 target is not configured, connected, or grabbed, `keymasqd` logs a warning
-and drops the output with no fallback.
+and drops the output with no fallback. Output to a disabled virtual device is
+dropped without a warning.
 
 Macro gamepad events use the same `output_id` routing. Events without
 `output_id` play through the default gamepad.

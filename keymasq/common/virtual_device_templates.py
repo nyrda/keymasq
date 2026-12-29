@@ -108,12 +108,16 @@ class VirtualDeviceInstance:
     product_id: int | None = None
     version: int | None = None
     bustype: int | None = None
+    enabled: bool = True
 
 
 @dataclass(frozen=True, slots=True)
 class VirtualDeviceConfig:
     templates: tuple[VirtualDeviceTemplate, ...] = ()
     devices: tuple[VirtualDeviceInstance, ...] = ()
+
+    def is_disabled(self, output_id: str | None) -> bool:
+        return any(item.output_id == output_id and not item.enabled for item in self.devices)
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,6 +129,7 @@ class ResolvedVirtualDevice:
     product_id: int
     version: int
     bustype: int
+    enabled: bool = True
 
 
 def _button(id: str, label: str, evdev_name: str) -> VirtualButton:
@@ -414,6 +419,9 @@ def validate_template(template: VirtualDeviceTemplate) -> None:
 
 def instance_from_data(value: object) -> VirtualDeviceInstance:
     data = _dict(value, "device")
+    enabled = data.get("enabled", True)
+    if not isinstance(enabled, bool):
+        raise VirtualDeviceConfigError("device.enabled must be true or false")
     return VirtualDeviceInstance(
         output_id=_require_id(data.get("output_id"), "device.output_id"),
         template_id=_require_id(data.get("template"), "device.template"),
@@ -434,6 +442,7 @@ def instance_from_data(value: object) -> VirtualDeviceInstance:
             else None
         ),
         bustype=_parse_bustype(data.get("bustype")) if data.get("bustype") else None,
+        enabled=enabled,
     )
 
 
@@ -525,6 +534,8 @@ def instance_to_data(instance: VirtualDeviceInstance) -> dict[str, object]:
     ):
         if value is not None:
             data[key] = _hex(value) if isinstance(value, int) else value
+    if not instance.enabled:
+        data["enabled"] = False
     return data
 
 
@@ -642,6 +653,7 @@ def resolve_virtual_devices(
     xbox_count: int,
     config: VirtualDeviceConfig,
 ) -> tuple[ResolvedVirtualDevice, ...]:
+    """Resolve every configured output, including disabled ones that mappings still target."""
     catalog = template_catalog(config)
     resolved: list[ResolvedVirtualDevice] = []
     for index in range(1, xbox_count + 1):
@@ -672,9 +684,18 @@ def resolve_virtual_devices(
                 ),
                 version=instance.version if instance.version is not None else template.version,
                 bustype=instance.bustype if instance.bustype is not None else template.bustype,
+                enabled=instance.enabled,
             )
         )
     return tuple(resolved)
+
+
+def enabled_virtual_devices(
+    xbox_count: int,
+    config: VirtualDeviceConfig,
+) -> tuple[ResolvedVirtualDevice, ...]:
+    """Resolve the outputs that should exist as uinput devices."""
+    return tuple(device for device in resolve_virtual_devices(xbox_count, config) if device.enabled)
 
 
 def config_to_json(config: VirtualDeviceConfig) -> dict[str, object]:

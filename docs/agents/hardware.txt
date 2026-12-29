@@ -216,7 +216,10 @@ The standard virtual gamepad has no digital trigger or D-pad buttons. Use
 `abs_hat0y` at -1 or 1 for the D-pad.
 
 Gamepad action output routing uses `output_id`, not the button target name.
-Virtual output IDs are `virtual-gamepad-1` through `virtual-gamepad-4`.
+Virtual output IDs are `virtual-gamepad-1` through `virtual-gamepad-4`, or the
+`output_id` of a custom virtual device in `virtual_devices.toml`. A custom device
+with `enabled = false` is not created and drops its output. Switch it with
+`keymasq virtual-devices enable|disable|toggle <output_id>`.
 Hardware gamepad output IDs are the configured hardware IDs, for example
 `045e:028e` or `045e:028e@2`. Explicit output routes are strict and do not
 fall back if unavailable.

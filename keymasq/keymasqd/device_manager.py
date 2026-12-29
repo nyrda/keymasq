@@ -28,7 +28,7 @@ from keymasq.common.types import JsonObject
 from keymasq.common.virtual_device_templates import (
     config_from_json,
     config_to_json,
-    resolve_virtual_devices,
+    enabled_virtual_devices,
 )
 from keymasq.common.virtual_devices import (
     clamp_virtual_gamepad_count,
@@ -260,13 +260,11 @@ class DeviceManager(CursorManagerMixin, MacroManagerMixin, ComboManagerMixin):
         virtual_devices: object | None = None,
     ) -> JsonObject:
         clamped_count = clamp_virtual_gamepad_count(count)
-        config = (
-            config_from_json(virtual_devices)
-            if virtual_devices is not None
-            else self.output_state.virtual_device_config
-        )
-        configuration_changed = config != self.output_state.virtual_device_config
+        requested = config_from_json(virtual_devices) if virtual_devices is not None else None
         async with self._op_lock:
+            current = self.output_state.virtual_device_config
+            config = requested if requested is not None else current
+            configuration_changed = config != current
 
             async def clear_runtime() -> None:
                 await lifecycle.clear_combo_runtime(
@@ -301,7 +299,7 @@ class DeviceManager(CursorManagerMixin, MacroManagerMixin, ComboManagerMixin):
                 self.output_state.virtual_device_config = config
                 self.output_state.virtual_device_specs = {
                     device.output_id: device
-                    for device in resolve_virtual_devices(clamped_count, config)
+                    for device in enabled_virtual_devices(clamped_count, config)
                 }
             if virtual_devices is not None:
                 result["virtual_devices"] = config_to_json(config)

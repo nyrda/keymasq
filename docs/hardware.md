@@ -129,6 +129,9 @@ Settings:
   briefly loses its connection. Even at 0, Keymasq waits about 2 seconds, because
   turning device masking on or off can reconnect the device for a moment.
 
+Click a macro row to search the Macro Library and choose a saved macro. The clear
+button on the row removes it.
+
 Both macros work without any mappings or active profile for the device. They use
 the same queue as
 [profile activation macros](profiles.md#run-a-command-when-an-app-gets-focus),

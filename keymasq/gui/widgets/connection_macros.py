@@ -14,8 +14,7 @@ from keymasq.common.model.hardware import (
     MAX_DISCONNECT_DELAY_S,
     HardwareConfig,
 )
-from keymasq.gui.session_client import session_request_async
-from keymasq.gui.widgets.profile_tab.state import LifecycleMacroOptions
+from keymasq.gui.widgets.macro_picker_row import MacroPickerRow
 
 DELAY_SAVE_DEBOUNCE_MS = 500
 
@@ -47,19 +46,19 @@ class ConnectionMacrosGroup(Adw.PreferencesGroup):
         super().__init__(title="Connection macros")
         self._settings = settings
         self._on_changed = on_changed
-        self._available = LifecycleMacroOptions()
-        self._choices: tuple[str, ...] = ("",)
         self._updating = False
         self._save_source_id = 0
 
-        self.connect_row = Adw.ComboRow(title="Connect Macro")
-        self.connect_row.set_tooltip_text(
+        self.connect_row = MacroPickerRow(
+            "Connect Macro",
             "Macro to play once when this device connects, or when the Keymasq session "
-            "starts while it is connected."
+            "starts while it is connected.",
+            self._on_macro_changed,
         )
-        self.disconnect_row = Adw.ComboRow(title="Disconnect Macro")
-        self.disconnect_row.set_tooltip_text(
-            "Macro to play once when this device has been gone for the disconnect delay."
+        self.disconnect_row = MacroPickerRow(
+            "Disconnect Macro",
+            "Macro to play once when this device has been gone for the disconnect delay.",
+            self._on_macro_changed,
         )
         self.delay_row = Adw.SpinRow(
             title="Disconnect Delay",
@@ -71,24 +70,14 @@ class ConnectionMacrosGroup(Adw.PreferencesGroup):
         for row in (self.connect_row, self.disconnect_row, self.delay_row):
             self.add(row)
         self.show_settings(settings)
-        self.connect_row.connect("notify::selected", self._on_row_changed)
-        self.disconnect_row.connect("notify::selected", self._on_row_changed)
         self.delay_row.connect("notify::value", self._on_delay_changed)
-        session_request_async({"command": "list_macros"}, self._on_macros_loaded)
 
     def show_settings(self, settings: ConnectionMacroSettings) -> None:
         self._settings = settings
-        self._choices = self._available.choices(
-            settings.connect_macro_name, settings.disconnect_macro_name
-        )
+        self.connect_row.show_macro(settings.connect_macro_name)
+        self.disconnect_row.show_macro(settings.disconnect_macro_name)
         self._updating = True
         try:
-            for row, name in (
-                (self.connect_row, settings.connect_macro_name),
-                (self.disconnect_row, settings.disconnect_macro_name),
-            ):
-                row.set_model(Gtk.StringList.new([choice or "None" for choice in self._choices]))
-                row.set_selected(LifecycleMacroOptions.index(self._choices, name))
             self.delay_row.set_value(settings.disconnect_delay_s)
         finally:
             self._updating = False
@@ -100,22 +89,15 @@ class ConnectionMacrosGroup(Adw.PreferencesGroup):
             GLib.source_remove(self._save_source_id)
             self._save_changes()
 
-    def _on_macros_loaded(self, result: dict | None) -> bool:
-        if isinstance(result, dict) and result.get("status") == "ok":
-            self._available = LifecycleMacroOptions.from_payload(result)
-            self.show_settings(self._current())
-        return False
-
     def _current(self) -> ConnectionMacroSettings:
         return ConnectionMacroSettings(
-            LifecycleMacroOptions.selected_name(self._choices, self.connect_row.get_selected()),
-            LifecycleMacroOptions.selected_name(self._choices, self.disconnect_row.get_selected()),
+            self.connect_row.macro_name,
+            self.disconnect_row.macro_name,
             int(self.delay_row.get_value()),
         )
 
-    def _on_row_changed(self, _row: Adw.ComboRow, _param: object) -> None:
-        if not self._updating:
-            self._save_changes()
+    def _on_macro_changed(self, _name: str | None) -> None:
+        self._save_changes()
 
     def _on_delay_changed(self, _row: Adw.SpinRow, _param: object) -> None:
         if self._updating:

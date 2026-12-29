@@ -11,19 +11,15 @@ from keymasq.session.hardware import HardwareManager
 
 class Settings:
     def __init__(self, monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
-        from keymasq.gui.widgets import connection_macros
         from keymasq.gui.widgets.device_tab import hardware_settings_dialog
 
         self.requests: list[dict[str, Any]] = []
         self.pending: list[tuple[Any, Any]] = []
 
-        def request(payload, callback, *_args, **_kwargs) -> None:
+        def request(payload, _callback) -> None:
             self.requests.append(payload)
-            if payload["command"] == "list_macros":
-                callback({"status": "ok", "macros": [{"name": "pad_on"}, {"name": "pad_off"}]})
 
         monkeypatch.setattr("keymasq.common.paths.HARDWARE_DIR", tmp_path)
-        monkeypatch.setattr(connection_macros, "session_request_async", request)
         monkeypatch.setattr(hardware_settings_dialog, "session_request_async", request)
         monkeypatch.setattr(
             hardware_settings_dialog,
@@ -75,21 +71,11 @@ def settings(monkeypatch: pytest.MonkeyPatch, tmp_path) -> Settings:
 
 
 def test_changes_during_a_save_are_saved_before_the_session_reloads(settings: Settings) -> None:
-    from gi.repository import Gtk
-
-    labels = settings.group.connect_row.get_model()
-    assert isinstance(labels, Gtk.StringList)
-    assert [labels.get_string(index) for index in range(labels.get_n_items())] == [
-        "None",
-        "pad_off",
-        "pad_on",
-        "deleted_macro",
-    ]
-    assert settings.group.disconnect_row.get_selected() == 3
+    assert settings.group.disconnect_row.macro_name == "deleted_macro"
     assert settings.pending == []
 
-    settings.group.connect_row.set_selected(2)
-    settings.group.disconnect_row.set_selected(1)
+    settings.group.connect_row._choose("pad_on")
+    settings.group.disconnect_row._choose("pad_off")
     assert len(settings.pending) == 1
     settings.finish_save()
     assert settings.reloads() == 0
@@ -110,10 +96,10 @@ def test_closing_the_dialog_saves_a_delay_that_just_changed(settings: Settings) 
 
 
 def test_failed_save_restores_the_previous_choice(settings: Settings) -> None:
-    settings.group.connect_row.set_selected(2)
+    settings.group.connect_row._choose("pad_on")
     settings.finish_save(OSError("disk full"))
 
-    assert settings.group.connect_row.get_selected() == 0
+    assert settings.group.connect_row.macro_name is None
     assert settings.hardware.connect_macro_name is None
     assert "disk full" in settings.dialog._status_label.get_label()
     assert settings.reloads() == 0

@@ -33,6 +33,8 @@
 - Saving a super key or motion control opened from the device tab no longer
   rebuilds the tab, so its scroll position and expanded sections are kept.
 - The GUI starts faster, especially with several devices configured.
+- **Activation Macro** and **Deactivation Macro** in Profile Settings now open the
+  searchable Macro Library instead of a long dropdown.
 
 ### Fixed
 

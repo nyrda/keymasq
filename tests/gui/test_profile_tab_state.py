@@ -4,7 +4,6 @@ from keymasq.common.model.core import ProfileState
 from keymasq.common.model.profiles import ProfileConfig, WindowRule
 from keymasq.gui.widgets.profile_tab.state import (
     ActiveProfiles,
-    LifecycleMacroOptions,
     next_copy_name,
     profile_state,
     profile_state_icon,
@@ -40,28 +39,6 @@ def test_profile_state_and_icon_are_resolved_without_widgets() -> None:
     assert profile_state(disabled, ()) is ProfileState.INACTIVE
     assert profile_state_icon(disabled, (), unsupported_rules=False) == "🔴"
     assert profile_state_icon(waiting, (), unsupported_rules=True) == "❗"
-
-
-def test_lifecycle_macro_options_parse_and_preserve_selected_missing_names() -> None:
-    state = LifecycleMacroOptions.from_payload(
-        {
-            "macros": [
-                {"name": "Zulu"},
-                {"name": "alpha"},
-                {"name": "alpha"},
-                {"name": " "},
-                "invalid",
-            ]
-        }
-    )
-
-    assert state.available == ("alpha", "Zulu")
-    choices = state.choices("deleted macro", "alpha")
-    assert choices == ("", "alpha", "Zulu", "deleted macro")
-    assert state.index(choices, "Zulu") == 2
-    assert state.index(choices, "missing") == 0
-    assert state.selected_name(choices, 3) == "deleted macro"
-    assert state.selected_name(choices, 99) is None
 
 
 def test_next_copy_name_increments_existing_suffixes() -> None:

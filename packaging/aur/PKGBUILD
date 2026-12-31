@@ -3,7 +3,7 @@
 
 # Maintainer: nyrda <nyrda@keymasq.tools>
 pkgname=keymasq
-pkgver=0.21.1
+pkgver=0.22.0
 pkgrel=1
 pkgdesc="Customize and remap keyboards, mice, and game controllers"
 arch=(
@@ -37,7 +37,7 @@ makedepends=(
     'python-installer'
 )
 install="$pkgname.install"
-source=("$pkgname-$pkgver.tar.gz::https://repo.keymasq.tools/releases/keymasq-0.21.1.tar.gz")
+source=("$pkgname-$pkgver.tar.gz::https://repo.keymasq.tools/releases/keymasq-0.22.0.tar.gz")
 sha256sums=('SKIP')
 
 

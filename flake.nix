@@ -51,7 +51,7 @@
         in
         runtimePythonPackages.buildPythonPackage {
           pname = "keymasq";
-          version = "0.21.1";
+          version = "0.22.0";
           pyproject = true;
 
           src = mkCleanSrc pkgs;

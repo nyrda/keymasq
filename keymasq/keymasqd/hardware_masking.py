@@ -370,6 +370,9 @@ class HardwareMasking:
         self.coordinator.mark_hardware_changed()
         self.wake.set()
 
+    def mask_statuses(self) -> list[JsonObject]:
+        return cast(list[JsonObject], self.state.get("masks", []))
+
     def runtime(self, identity: str) -> MaskRuntime:
         if identity not in self.runtimes:
 

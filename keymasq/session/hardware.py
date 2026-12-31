@@ -8,11 +8,13 @@ from typing import Any, BinaryIO, cast
 import tomli_w
 
 from keymasq.common import paths
-from keymasq.common.coercion import coerce_float
+from keymasq.common.coercion import coerce_bool, coerce_float, coerce_int, coerce_str
 from keymasq.common.config_files import write_config_atomically
 from keymasq.common.devices import is_gamepad_button_name
 from keymasq.common.model.core import DeviceType
 from keymasq.common.model.hardware import (
+    DEFAULT_DISCONNECT_DELAY_S,
+    MAX_DISCONNECT_DELAY_S,
     AnalogAxisDefinition,
     AnalogInputDefinition,
     ButtonDefinition,
@@ -234,6 +236,13 @@ class HardwareManager:
                 for identity in hw.get("masking_devices", [])
                 if isinstance(identity, str) and re.fullmatch(r"[0-9a-f]{24}", identity)
             ],
+            connect_macro_name=coerce_str(hw.get("connect_macro")).strip() or None,
+            disconnect_macro_name=coerce_str(hw.get("disconnect_macro")).strip() or None,
+            disconnect_delay_s=min(
+                MAX_DISCONNECT_DELAY_S,
+                max(0, coerce_int(hw.get("disconnect_delay_s"), DEFAULT_DISCONNECT_DELAY_S)),
+            ),
+            disconnect_macro_at_start=coerce_bool(hw.get("disconnect_macro_at_start"), True),
         )
 
     @staticmethod
@@ -584,6 +593,14 @@ class HardwareManager:
             data["hardware"]["default_output"] = config.default_output
         if config.masking_devices:
             data["hardware"]["masking_devices"] = config.masking_devices
+        if config.connect_macro_name:
+            data["hardware"]["connect_macro"] = config.connect_macro_name
+        if config.disconnect_macro_name:
+            data["hardware"]["disconnect_macro"] = config.disconnect_macro_name
+        if config.disconnect_delay_s != DEFAULT_DISCONNECT_DELAY_S:
+            data["hardware"]["disconnect_delay_s"] = config.disconnect_delay_s
+        if not config.disconnect_macro_at_start:
+            data["hardware"]["disconnect_macro_at_start"] = False
 
         if config.image:
             data["hardware"]["image"] = config.image

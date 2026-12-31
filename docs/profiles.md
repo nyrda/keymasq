@@ -356,7 +356,7 @@ focus, for example to switch lighting or DPI:
 2. Select the profile for the app, or create one with
    [window rules](#window-rules). It does not need any mappings.
 3. Open the profile settings and choose the macros under **Activation Macro**
-   and **Deactivation Macro**.
+   and **Deactivation Macro**. Each opens the searchable Macro Library.
 
 When you switch directly between two apps that both have such a profile,
 Keymasq starts the deactivation macro first and the activation macro at least
@@ -383,6 +383,9 @@ The gap gives the first command time to take the lock. Limits to keep in mind:
 - If you switch back before a queued macro has started, Keymasq skips it along
   with the macro for the opposite change. Stopping all macros also drops queued
   ones.
+
+To run a command when a device connects or disconnects instead, see
+[Connection macros](hardware.md#connection-macros).
 
 ## GUI behavior
 

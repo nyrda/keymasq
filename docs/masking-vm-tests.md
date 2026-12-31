@@ -26,7 +26,8 @@ The runner includes uncommitted test files and forces a fresh test execution.
 ## Coverage
 
 - `masking-behavior` checks trial confirmation, expiry and undo, client
-  disconnects, independent masks, unmask-all, reconnects, profile changes,
+  disconnects, independent masks, unmask-all, reconnects, connect and
+  disconnect macros of two identical controllers, profile changes,
   rejected requests and confirmation tokens, and saved choices across reboot.
 - `masking-recovery` checks SIGKILL, watchdog expiry, interrupted activation,
   service stop, clean reboot, abrupt power loss, and reapplication of a saved

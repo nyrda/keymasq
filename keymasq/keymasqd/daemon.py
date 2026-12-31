@@ -72,6 +72,7 @@ class Daemon:
         self.device_manager = DeviceManager(verbosity=verbosity)
         self.hardware_masking = HardwareMasking(self.device_manager)
         self.device_manager.masking_recovery = self.hardware_masking.recover_if_needed
+        self.device_manager.device_presence.mask_statuses = self.hardware_masking.mask_statuses
         self.recording_manager = RecordingManager()
         self.macro_store = MacroStore(STATE_DIR / "macros")
         self.capture_manager = CaptureManager()
@@ -370,6 +371,7 @@ class Daemon:
             lambda: self.hardware_masking.close(restore_hardware=self.running),
         )
         log.info("Client disconnected, releasing all devices")
+        self.device_manager.device_presence.clear()
         await self._run_async_cleanup(
             "abort active recording",
             self.recording_manager.abort,

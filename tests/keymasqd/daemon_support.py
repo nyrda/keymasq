@@ -31,6 +31,7 @@ def make_daemon_testbed(monkeypatch):
         device_runtime_status=AsyncMock(
             return_value={"status": "ok", "interfaces": [], "grabbed_interfaces": []}
         ),
+        device_presence=Mock(),
         begin_combo_capture=Mock(return_value={"token": "combo-token"}),
         read_combo_capture=Mock(return_value={"event": None}),
         end_combo_capture=Mock(return_value={"status": "ok", "ended": True}),

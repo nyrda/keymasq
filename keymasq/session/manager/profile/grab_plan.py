@@ -177,13 +177,15 @@ def all_configured_interfaces(hardware_config: HardwareConfig) -> dict[str, str]
 def configured_interface_descriptors(
     hardware_config: HardwareConfig,
     selected_sources: set[str] | None,
+    *,
+    include_unnamed: bool = False,
 ) -> list[JsonObject]:
-    """Serialize configured interface metadata for the daemon grab command."""
+    """Serialize configured interface metadata for the daemon."""
     descriptors: list[JsonObject] = []
     for device in hardware_config.evdev_devices:
         interface_id = str(getattr(device, "id", "") or "")
         path = str(getattr(device, "path", "") or "").strip()
-        if not interface_id or not path:
+        if not path or not (interface_id or include_unnamed):
             continue
         if selected_sources is not None and interface_id not in selected_sources:
             continue

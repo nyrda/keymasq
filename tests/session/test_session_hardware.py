@@ -788,3 +788,40 @@ def test_invalid_hardware_identifiers_are_not_cached(temp_config_dir, field, val
     assert manager.list_hardware() == []
     with pytest.raises(ValueError, match=f"{field} must contain"):
         manager._load_config(config_path)
+
+
+def test_connection_macros_are_only_stored_when_used(temp_config_dir) -> None:
+    path = temp_config_dir / "hardware" / "1234_5678.toml"
+    _write_minimal_hardware_config(path, name="Pad")
+    manager = HardwareManager()
+    config = manager.get_hardware("1234:5678")
+    assert config is not None
+
+    manager.save_hardware(config)
+    saved = path.read_text(encoding="utf-8")
+    assert "connect" not in saved
+
+    config.connect_macro_name = "pad_on"
+    config.disconnect_macro_name = "pad_off"
+    config.disconnect_delay_s = 30
+    config.disconnect_macro_at_start = False
+    manager.save_hardware(config)
+
+    assert HardwareManager().get_hardware("1234:5678") == config
+
+
+@pytest.mark.parametrize(("value", "expected"), [("-5", 0), ("99999", 3600), ('"soon"', 10)])
+def test_disconnect_delay_is_limited_to_its_range(temp_config_dir, value, expected) -> None:
+    path = temp_config_dir / "hardware" / "1234_5678.toml"
+    _write_minimal_hardware_config(path, name="Pad")
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            "[hardware]", f"[hardware]\ndisconnect_delay_s = {value}", 1
+        ),
+        encoding="utf-8",
+    )
+
+    config = HardwareManager().get_hardware("1234:5678")
+
+    assert config is not None
+    assert config.disconnect_delay_s == expected

@@ -9,7 +9,6 @@ from gi.repository import Gtk, Pango  # pyright: ignore[reportAttributeAccessIss
 from keymasq.common.model.profiles import ProfileConfig
 from keymasq.gui.session_client import session_request_async
 from keymasq.gui.session_reload import notify_session_reload_async
-from keymasq.gui.widgets.profile_tab.lifecycle import LifecycleMacroMixin
 from keymasq.gui.widgets.profile_tab.presentation import ProfilePresentationMixin
 from keymasq.gui.widgets.profile_tab.repository import ProfileRepositoryMixin
 from keymasq.gui.widgets.profile_tab.rules import WindowRulesMixin
@@ -25,7 +24,6 @@ class ProfileManagedTab(
     WindowRulesMixin,
     ProfileSettingsMixin,
     ProfileRepositoryMixin,
-    LifecycleMacroMixin,
     ProfilePresentationMixin,
     ProfileSelectionMixin,
     Gtk.Box,
@@ -56,16 +54,6 @@ class ProfileManagedTab(
         self._window_rule_capture_timeout_id = 0
         self._window_rule_capture_generation = 0
         self._window_rules_target_profile_name: str | None = None
-        self._profile_lifecycle_macro_names: list[str] = []
-        self._profile_lifecycle_macro_options: list[str] = [""]
-        self._suspend_lifecycle_macro_signal = False
-        self._lifecycle_macros_stale = False
-        self._registered_macro_event_handlers = False
-        if self.main_window is not None and hasattr(self.main_window, "register_event_handler"):
-            self.main_window.register_event_handler("macro_saved", self._on_macro_list_changed)
-            self.main_window.register_event_handler("macro_deleted", self._on_macro_list_changed)
-            self._registered_macro_event_handlers = True
-        self.connect("destroy", self._on_profile_managed_destroy)
 
         self.set_margin_top(12)
         self.set_margin_bottom(12)

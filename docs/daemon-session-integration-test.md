@@ -71,6 +71,9 @@ that the core runtime classes still work together:
 - macro recording refused when `/etc/keymasq/security.toml` disables it
 - session restart, daemon restart, secondary device hotplug/replug, and a fast
   replug that reuses the same `/dev/input/eventN` node with no reload
+- device connect and disconnect macros for a device that is never grabbed: a
+  short dropout and a daemon restart play nothing, a session restart plays the
+  connect macro again, and the disconnect macro plays only after the delay
 - empty effective, permitted, inheritable, bounding, and ambient capability sets
   before and after every scenario
 - source hiding, forwarding, and force-feedback upload/play/stop/erase through

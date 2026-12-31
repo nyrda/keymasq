@@ -113,6 +113,87 @@ device identity stay the same. `Delete Hardware` uses the normal delete flow and
 leaves your global profiles alone unless you also choose to remove the matching
 profile layers.
 
+## Connection macros
+
+A device can play one saved macro when it connects and another when it
+disconnects. With a **Run Command** action, this runs a command at that moment,
+for example to set lighting or DPI, or to turn a virtual gamepad on only while
+its controller is there. Set them under **Connection macros** in Hardware
+Settings:
+
+- **Connect Macro** plays once when the device connects.
+- **Disconnect Macro** plays once when the device has been gone for the
+  **Disconnect Delay**.
+- **Disconnect Delay** is 10 seconds by default. If the device returns sooner,
+  neither macro plays, which covers a loose cable or a Bluetooth controller that
+  briefly loses its connection. Even at 0, Keymasq waits about 2 seconds, because
+  turning device masking on or off can reconnect the device for a moment.
+- **Play Disconnect Macro at Startup** is on by default. If the device is absent
+  when `keymasq-session` starts, the disconnect macro plays after the delay, but
+  not before 10 seconds. The device may have left while Keymasq was not running,
+  for example after a shutdown, a crash or a power loss. Turn this off for a macro
+  that should only play when you really disconnect the device, such as one that
+  shows a notification.
+
+Click a macro row to search the Macro Library and choose a saved macro. The clear
+button on the row removes it.
+
+Both macros work without any mappings or active profile for the device. They use
+the same queue as
+[profile activation macros](profiles.md#run-a-command-when-an-app-gets-focus),
+so the 100 ms gap and the advice about slow commands apply here too. Unlike
+those, they can contain profile actions.
+
+### Example: a virtual gamepad that follows its controller
+
+Some games only look for controllers at launch, so virtual gamepads normally
+stay connected all the time. To connect one only while its controller is there:
+
+1. In **Macro Manager**, create a macro with a **Run Command** action that runs
+   `keymasq virtual-devices enable <output_id>`, and a second one that runs
+   `keymasq virtual-devices disable <output_id>`.
+2. Choose them as the controller's **Connect Macro** and **Disconnect Macro**.
+3. Set the delay longer than your controller usually sleeps. Keymasq cannot tell
+   a sleeping controller from one you put away. When the disconnect macro plays,
+   a running game loses its controller.
+
+### What counts as connecting
+
+- A device that is already connected when `keymasq-session` starts counts as
+  connecting. This includes login and restarting the session yourself.
+- Restarting `keymasqd` or reloading the configuration does not count for a
+  device that stays connected. If a device connects or disconnects while
+  `keymasqd` is away, its macro plays afterwards.
+- Choosing a macro for a device that is already connected does not play it. It
+  plays the next time the device connects.
+- Grabbing or releasing a device, switching profiles, hiding its original input
+  and [device masking](hardware-masking.md) do not count.
+- No disconnect macro plays when you log out or stop the session. With **Play
+  Disconnect Macro at Startup**, it plays at the next start if the device is gone.
+- After waking from sleep, a device that has not returned within the delay
+  counts as disconnected.
+
+### Limits
+
+- Keymasq sees input devices, not batteries or radio links. A wireless receiver
+  that keeps its input devices while the mouse or controller is off stays
+  connected until you unplug the receiver.
+- Several devices of the same model
+  [cannot be told apart reliably](troubleshooting.md#duplicate-hardware-cannot-be-identified-reliably).
+  The first one to connect takes the first free hardware ID, starting with those
+  that active profiles use, and keeps it until it disconnects. `045e:028e@2` is
+  therefore not a specific controller, and two identical controllers can swap
+  macros after a reconnect or a restart. Devices that use Stable Path with
+  distinct links always keep their own.
+- If two identical controllers connect before a profile maps them, remapping can
+  assign their hardware IDs the other way round. Unplugging one then plays the
+  macro of the other.
+- If two identical controllers each have several event devices, such as a gamepad
+  and a motion sensor, these can get mixed up between the two. A connect or
+  disconnect macro can then be missed while the other controller is connected.
+- If only one hardware ID exists for several identical devices, it stays
+  connected until the last of them is gone.
+
 ## Adding and removing event devices
 
 `Add Event Device` attaches another raw evdev device to the same hardware ID
@@ -206,6 +287,12 @@ evdev_code = 0
 - `hardware_id`: optional explicit profile/config key, usually for duplicates
   such as `046d:c08b@2`
 - `image`: optional image filename
+- `connect_macro` / `disconnect_macro`: optional saved macro names, see
+  [Connection macros](#connection-macros)
+- `disconnect_delay_s`: whole seconds a device must be gone before
+  `disconnect_macro` plays, from 0 to 3600. Defaults to 10
+- `disconnect_macro_at_start`: play `disconnect_macro` when the device is absent
+  at session start. Defaults to `true`
 
 `[hardware.evdev].devices`
 

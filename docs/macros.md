@@ -653,7 +653,8 @@ profile change. See the
   Persistent actions write `enabled` to the profile file, as mapping actions do.
 - Profile activation and deactivation macros skip profile actions, including
   in the macros they call. Otherwise a profile switch could start these macros
-  again in an endless loop.
+  again in an endless loop. A device's
+  [connect and disconnect macros](hardware.md#connection-macros) can use them.
 - Profiles remap physical input only. A profile enabled by a macro never
   remaps that macro's own output.
 

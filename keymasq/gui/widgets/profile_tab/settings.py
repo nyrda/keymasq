@@ -14,6 +14,7 @@ from gi.repository import Adw, Gtk  # pyright: ignore[reportAttributeAccessIssue
 
 from keymasq import __version__
 from keymasq.gui.widgets.docs_links import docs_page_url
+from keymasq.gui.widgets.macro_picker_row import MacroPickerRow
 
 log = logging.getLogger("keymasq.gui.widgets.profile_managed_tab")
 
@@ -74,28 +75,19 @@ class ProfileSettingsMixin:
         self.notify_switch.connect("notify::active", self._on_notify_toggled)
         settings_group.add(self.notify_switch)
 
-        self.activation_macro_dropdown = Adw.ComboRow(title="Activation Macro")
-        self.activation_macro_dropdown.set_tooltip_text(
-            "Macro to play once when this profile becomes active."
-        )
-        self.activation_macro_dropdown.connect(
-            "notify::selected",
+        self.activation_macro_row = MacroPickerRow(
+            "Activation Macro",
+            "Macro to play once when this profile becomes active.",
             self._on_activation_macro_changed,
         )
-        settings_group.add(self.activation_macro_dropdown)
+        settings_group.add(self.activation_macro_row)
 
-        self.deactivation_macro_dropdown = Adw.ComboRow(title="Deactivation Macro")
-        self.deactivation_macro_dropdown.set_tooltip_text(
-            "Macro to play once when this profile stops being active."
-        )
-        self.deactivation_macro_dropdown.connect(
-            "notify::selected",
+        self.deactivation_macro_row = MacroPickerRow(
+            "Deactivation Macro",
+            "Macro to play once when this profile stops being active.",
             self._on_deactivation_macro_changed,
         )
-        settings_group.add(self.deactivation_macro_dropdown)
-
-        self._refresh_lifecycle_macro_dropdowns()
-        self._load_lifecycle_macros()
+        settings_group.add(self.deactivation_macro_row)
 
         settings_box.append(settings_group)
         self._append_profile_settings_groups(settings_box)
@@ -124,7 +116,8 @@ class ProfileSettingsMixin:
         self.notify_switch.set_active(config.notify_on_activation)
         self.notify_switch.handler_unblock_by_func(self._on_notify_toggled)
 
-        self._refresh_lifecycle_macro_dropdowns()
+        self.activation_macro_row.show_macro(config.activation_macro_name)
+        self.deactivation_macro_row.show_macro(config.deactivation_macro_name)
         self._update_rules_label()
         self._update_extra_profile_settings()
 
@@ -177,8 +170,6 @@ class ProfileSettingsMixin:
         dialog.set_child(content)
         self._profile_settings_dialog = dialog
         self._update_profile_settings()
-        if self._lifecycle_macros_stale:
-            self._load_lifecycle_macros()
         dialog.present(self.get_root())
 
     def _on_profile_dropdown_right_clicked(
@@ -210,6 +201,18 @@ class ProfileSettingsMixin:
         if not self._selected_profile:
             return
         self._selected_profile.config.priority = int(spin.get_value())
+        self._save_profile()
+
+    def _on_activation_macro_changed(self: Any, name: str | None) -> None:
+        if not self._selected_profile:
+            return
+        self._selected_profile.config.activation_macro_name = name
+        self._save_profile()
+
+    def _on_deactivation_macro_changed(self: Any, name: str | None) -> None:
+        if not self._selected_profile:
+            return
+        self._selected_profile.config.deactivation_macro_name = name
         self._save_profile()
 
     def _on_notify_toggled(self: Any, switch_row: Adw.SwitchRow, _param: object) -> None:

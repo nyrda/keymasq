@@ -99,6 +99,7 @@ async def handle_profile_commands(
         manager.suppress_config_watcher_reload()
         manager.broadcast_to_session_clients({"event": "config_reloaded", "status": "ok"})
         await coordinator.reevaluate_profiles(manager, reason="session command reevaluate")
+        await manager.device_macros.sync_watch()
         return {"status": "ok"}
 
     if command == "ping":

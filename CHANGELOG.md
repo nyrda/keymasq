@@ -18,6 +18,10 @@
   virtual device off without losing its configuration or mappings.
 - Added `keymasq virtual-devices` to list, enable, disable, and toggle custom
   virtual devices and to set the number of standard virtual gamepads.
+- Added **Connect Macro** and **Disconnect Macro** to Hardware Settings. They play
+  a saved macro when a device connects or has been gone for a set delay, for
+  example to run a command that turns a virtual gamepad on and off. By default the
+  disconnect macro also plays if the device is absent when Keymasq starts.
 
 ### Changed
 
@@ -30,6 +34,8 @@
 - Saving a super key or motion control opened from the device tab no longer
   rebuilds the tab, so its scroll position and expanded sections are kept.
 - The GUI starts faster, especially with several devices configured.
+- **Activation Macro** and **Deactivation Macro** in Profile Settings now open the
+  searchable Macro Library instead of a long dropdown.
 
 ### Fixed
 

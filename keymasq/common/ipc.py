@@ -29,6 +29,8 @@ class CommandType(Enum):
     PROFILE_DEACTIVATE_REQUESTED = "profile_deactivate_requested"
     DEVICE_CONNECTED = "device_connected"
     DEVICE_DISCONNECTED = "device_disconnected"
+    WATCH_DEVICE_PRESENCE = "watch_device_presence"
+    DEVICE_PRESENCE = "device_presence"
     DEVICE_GRAB_STATUS = "device_grab_status"
     GET_ACTIVE_PROFILES = "get_active_profiles"
     PROFILE_CHANGED = "profile_changed"

@@ -64,6 +64,7 @@ class DaemonConnectionMixin:
                     await coordinator.activate_initial_profiles(self)
                 except Exception:
                     log.exception("Failed to activate initial profiles")
+                await self.device_macros.sync_watch()
                 await recording_lifecycle.sync_pending_macro_slots_from_daemon(self)
                 await recording_device_selection.refresh_recording_devices_cache(self)
 
@@ -72,6 +73,10 @@ class DaemonConnectionMixin:
                 await self._handle_keymasqd_disconnect()
                 if self.restart_on_daemon_disconnect:
                     log.info("Requesting keymasq-session restart after keymasqd disconnect")
+                    # Stopping the session also ends the connection, but the next
+                    # session is then a new start that plays connect macros.
+                    if self.running:
+                        await self.device_macros.save_handoff()
                     self.restart_requested = True
                     self._shutdown_event.set()
                     return
@@ -97,6 +102,7 @@ class DaemonConnectionMixin:
         await events.cancel_event_tasks(self)
         await runtime_state.cancel_all_grab_retries(self)
         self.connected = False
+        self.device_macros.reset()
         await self.lifecycle_macros.reset()
         self.profile_state.grabbed_devices.clear()
         self.profile_state.grabbed_interfaces.clear()

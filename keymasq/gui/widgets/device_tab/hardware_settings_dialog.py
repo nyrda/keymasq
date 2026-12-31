@@ -18,6 +18,7 @@ from keymasq.common.model.core import DeviceType
 from keymasq.common.model.hardware import EvdevDevice, HardwareConfig, NativeInputSource
 from keymasq.common.model.motion import MotionSensorDefinition
 from keymasq.gui.session_client import GuiTaskResult, run_gui_task, session_request_async
+from keymasq.gui.widgets.connection_macros import ConnectionMacroSettings, ConnectionMacrosGroup
 from keymasq.gui.widgets.controller_output import ControllerOutputGroup
 from keymasq.gui.widgets.device_masking import DeviceMaskingPanel, hardware_masking_sources
 from keymasq.gui.widgets.device_tab.motion_calibration_dialog import (
@@ -195,6 +196,7 @@ class HardwareSettingsDialog(Adw.Dialog):
         self._motion_group: Adw.PreferencesGroup | None = None
         self._motion_calibration_dialog: MotionCalibrationDialog | None = None
         self._updating_detection_method = False
+        self._saving_connection_macros = False
 
         self._setup_ui()
 
@@ -217,6 +219,37 @@ class HardwareSettingsDialog(Adw.Dialog):
                 self._on_output_changed()
 
         run_gui_task(lambda: self._hardware_manager.save_hardware(config), saved)
+
+    def _save_connection_macros(self, settings: ConnectionMacroSettings) -> None:
+        previous = ConnectionMacroSettings.from_hardware(self._hardware_config)
+        settings.apply_to(self._hardware_config)
+        # A save in progress notices the change and saves once more.
+        if not self._saving_connection_macros:
+            self._write_connection_macros(previous)
+
+    def _write_connection_macros(self, previous: ConnectionMacroSettings) -> None:
+        config = deepcopy(self._hardware_config)
+        self._saving_connection_macros = True
+
+        def save() -> None:
+            # Deleting the device closes this dialog, which saves a pending delay.
+            if self._hardware_manager.get_hardware(config.hardware_id) is not None:
+                self._hardware_manager.save_hardware(config)
+
+        def saved(result: GuiTaskResult[None]) -> None:
+            self._saving_connection_macros = False
+            if result.error is not None:
+                previous.apply_to(self._hardware_config)
+                self._connection_macros_group.show_settings(previous)
+                self._set_status(f"Could not save connection macros: {result.error}", error=True)
+                return
+            if self._hardware_config != config:
+                self._write_connection_macros(ConnectionMacroSettings.from_hardware(config))
+                return
+            self._set_status("Connection macros saved.")
+            session_request_async({"command": "reload"}, lambda _result: False)
+
+        run_gui_task(save, saved)
 
     def _remember_mask(self, identity: str, proceed: Callable[[], None]) -> None:
         if identity in self._hardware_config.masking_devices:
@@ -298,6 +331,13 @@ class HardwareSettingsDialog(Adw.Dialog):
         self._motion_group = Adw.PreferencesGroup(title="Motion Normalization")
         box.append(self._motion_group)
         self._refresh_motion_rows()
+
+        self._connection_macros_group = ConnectionMacrosGroup(
+            ConnectionMacroSettings.from_hardware(self._hardware_config),
+            self._save_connection_macros,
+        )
+        self.connect("closed", self._connection_macros_group.flush)
+        box.append(self._connection_macros_group)
 
         self._status_label = Gtk.Label()
         self._status_label.add_css_class("dim-label")

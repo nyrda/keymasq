@@ -55,6 +55,7 @@ from keymasq.keymasqd.runtime import (
 )
 from keymasq.keymasqd.runtime.action.sequences import ActionSequences
 from keymasq.keymasqd.runtime.combo import lifecycle
+from keymasq.keymasqd.runtime.device_presence import DevicePresence
 from keymasq.keymasqd.runtime.grab import support
 from keymasq.keymasqd.runtime.grab.acquisition import grab_device_unlocked
 from keymasq.keymasqd.runtime.grab.mapping import set_mapping
@@ -240,6 +241,7 @@ class DeviceManager(CursorManagerMixin, MacroManagerMixin, ComboManagerMixin):
             poll_s=max(0.05, float(topology_poll_s)),
             debounce_s=max(0.05, float(topology_debounce_s)),
         )
+        self.device_presence = DevicePresence(self)
         self._command_type = CommandType
         self._device_input = _device_input
 
@@ -864,6 +866,10 @@ class DeviceManager(CursorManagerMixin, MacroManagerMixin, ComboManagerMixin):
 
     async def list_devices(self) -> JsonObject:
         return await asyncio.to_thread(self._list_devices_sync)
+
+    async def watch_device_presence(self, devices: object) -> JsonObject:
+        self.device_presence.watch(devices)
+        return {"status": "ok"}
 
     async def device_runtime_status(self) -> JsonObject:
         async with self._op_lock:

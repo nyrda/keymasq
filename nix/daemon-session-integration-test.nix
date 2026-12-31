@@ -245,7 +245,7 @@ let
         machine.wait_for_unit("keymasqd.service")
 
         # A document-portal-style mount rejects even root's stat of an open
-        # descriptor. Run the real mount and a detached-namespace refusal case.
+        # descriptor. Scan holders of the real mount that also changed their root.
         machine.succeed("install -d -o ${vmUser} -m 0700 /run/keymasq-fuse-test /run/keymasq-fuse-test/mount")
         machine.succeed(
             "systemd-run --unit=keymasq-test-fuse --uid=${vmUser} "

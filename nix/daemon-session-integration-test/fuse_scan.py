@@ -2,11 +2,14 @@
 
 import json
 import os
+import select
 import stat
 import subprocess
 import sys
-import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
+from types import SimpleNamespace
 
 
 def serve(mountpoint: str) -> None:
@@ -36,22 +39,24 @@ def serve(mountpoint: str) -> None:
     FUSE(Files(), mountpoint, foreground=True, nothreads=True, nodev=True)
 
 
-def hold(mountpoint: str, ready: str) -> None:
+def hold(mountpoint: str, empty: str, device: str = "") -> None:
     with open(Path(mountpoint) / "document", "rb") as stream:
-        temporary = Path(ready).with_suffix(".new")
-        temporary.write_text(json.dumps({"pid": os.getpid(), "fd": stream.fileno()}))
-        temporary.replace(ready)
+        handle = open(device, "rb") if device else None
+        # Chromium's sandbox drops the file system this way: an unprivileged
+        # process chroots inside a user namespace of its own.
+        os.unshare(os.CLONE_NEWUSER)
+        os.chroot(empty)
+        print(json.dumps({"pid": os.getpid(), "fd": stream.fileno()}), flush=True)
         # The controlling test owns the deadline and terminates this process.
         sys.stdin.read()
+        if handle is not None:
+            handle.close()
 
 
-def check(user: str, mountpoint: str) -> None:
-    from keymasq.masking.backend import LinuxMaskBackend
-
-    root = Path(mountpoint)
-    ready = root.parent / "holder.json"
-    # A separate mount namespace exercises the inspected process's mount table.
-    holder = subprocess.Popen(
+@contextmanager
+def holder(user: str, mountpoint: str, empty: str, device: str = "") -> Iterator[tuple[int, int]]:
+    # A separate mount namespace lets the test change only the holder's mounts.
+    process = subprocess.Popen(
         [
             "unshare",
             "--mount",
@@ -65,49 +70,99 @@ def check(user: str, mountpoint: str) -> None:
             __file__,
             "hold",
             mountpoint,
-            str(ready),
+            empty,
+            device,
         ],
         stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
     )
+    assert process.stdin is not None and process.stdout is not None
     try:
-        deadline = time.monotonic() + 10
-        while not ready.exists():
-            if holder.poll() is not None or time.monotonic() >= deadline:
-                raise AssertionError("FUSE descriptor holder did not start")
-            time.sleep(0.05)
-        record = json.loads(ready.read_text())
-        process, descriptor = Path(f"/proc/{record['pid']}"), str(record["fd"])
-        target = process / "fd" / descriptor
+        if not select.select([process.stdout], [], [], 10)[0]:
+            raise AssertionError("FUSE descriptor holder did not start")
+        record = json.loads(process.stdout.readline())
+        yield record["pid"], record["fd"]
+    finally:
+        process.stdin.close()
         try:
-            target.stat()
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(timeout=5)
+
+
+def scan(node: str) -> None:
+    from keymasq.masking.backend import DeviceInUseError, LinuxMaskBackend
+    from keymasq.masking.inventory import HardwareInventory
+
+    inventory = HardwareInventory()
+    inventory.nodes = lambda _: [Path(node)]
+    backend = LinuxMaskBackend(inventory)
+    try:
+        backend.reject_unrevoked_handles(SimpleNamespace(is_deck=False))
+    except DeviceInUseError as error:
+        print("in use by", error.pid)
+    except PermissionError as error:
+        print("refused:", error)
+    else:
+        print("clear")
+
+
+def scan_as_helper(node: str) -> str:
+    # The capability set of keymasq-hardware@.service. It has no CAP_SYS_ADMIN.
+    capabilities = "-all,+dac_override,+chown,+fowner,+sys_ptrace,+bpf,+perfmon"
+    return subprocess.run(
+        ["setpriv", "--bounding-set", capabilities, sys.executable, __file__, "scan", node],
+        check=True,
+        stdout=subprocess.PIPE,
+        text=True,
+        timeout=30,
+    ).stdout.strip()
+
+
+def check(user: str, mountpoint: str) -> None:
+    workdir = Path(mountpoint).parent
+    empty = workdir / "empty"
+    empty.mkdir()
+    # An alias of /dev/full stands in for the protected usbfs node.
+    device = Path("/dev/full")
+    node = workdir / "bus/usb/001"
+    node.parent.mkdir(parents=True)
+    os.mknod(node, stat.S_IFCHR | 0o600, device.stat().st_rdev)
+
+    with holder(user, mountpoint, str(empty)) as (pid, descriptor):
+        try:
+            os.stat(f"/proc/{pid}/fd/{descriptor}")
         except PermissionError:
             pass
         else:
             raise AssertionError("the private user FUSE mount did not deny root stat")
-        assert LinuxMaskBackend._descriptor_cannot_be_a_device(process, descriptor)
-        # After a lazy unmount in the holder's namespace, fdinfo still names
-        # the mount but mountinfo cannot establish nodev. Refuse the exception.
-        subprocess.run(
-            ["nsenter", "--target", str(record["pid"]), "--mount", "umount", "-l", mountpoint],
-            check=True,
-            timeout=10,
-        )
-        assert not LinuxMaskBackend._descriptor_cannot_be_a_device(process, descriptor)
-        print("FUSE scan: private nodev mount accepted; detached mount refused", flush=True)
-    finally:
-        assert holder.stdin is not None
-        holder.stdin.close()
-        try:
-            holder.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            holder.kill()
-            holder.wait(timeout=5)
+        assert "fuse" not in Path(f"/proc/{pid}/mountinfo").read_text()
+        refusal = f"refused: Cannot inspect existing device handles for process {pid};"
+
+        def in_holder(*command: str) -> None:
+            subprocess.run(
+                ["nsenter", "--target", str(pid), "--mount", *command], check=True, timeout=10
+            )
+
+        assert (result := scan_as_helper(str(node))) == "clear", result
+        in_holder("mount", "-o", "remount,bind,dev", mountpoint)
+        assert (result := scan_as_helper(str(node))).startswith(refusal), result
+        in_holder("mount", "-o", "remount,bind,nodev", mountpoint)
+        in_holder("umount", "-l", mountpoint)
+        assert (result := scan_as_helper(str(node))) == "clear", result
+
+    with holder(user, mountpoint, str(empty), str(device)) as (pid, _descriptor):
+        assert (result := scan_as_helper(str(node))) == f"in use by {pid}", result
+    print("FUSE scan: changed root accepted; dev mount and real handle refused", flush=True)
 
 
 if __name__ == "__main__":
     if sys.argv[1] == "serve":
         serve(sys.argv[2])
     elif sys.argv[1] == "hold":
-        hold(sys.argv[2], sys.argv[3])
+        hold(*sys.argv[2:])
+    elif sys.argv[1] == "scan":
+        scan(sys.argv[2])
     else:
         check(sys.argv[2], sys.argv[3])

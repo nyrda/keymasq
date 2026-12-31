@@ -2,6 +2,7 @@
 
 import asyncio
 import errno
+import os
 import shutil
 from dataclasses import replace
 from pathlib import Path
@@ -12,6 +13,7 @@ import pytest
 from keymasq.masking import backend as backend_module
 from keymasq.masking.backend import LinuxMaskBackend, save_json
 from keymasq.masking.coordinator import MaskReservation
+from keymasq.masking.filesystem import FUSE_SUPER_MAGIC, Filesystem, filesystem_of
 from keymasq.masking.inventory import NoBoundInterfacesError
 from tests.common.test_hardware_masking import FakeBackend, deck_sysfs, write
 
@@ -466,6 +468,7 @@ def test_denied_fd_inspection_refuses_masking_with_clear_error(tmp_path, monkeyp
 
     monkeypatch.setattr(Path, "iterdir", iterdir)
     monkeypatch.setattr(Path, "stat", stat)
+    monkeypatch.setattr(backend_module, "filesystem_of", Mock(side_effect=PermissionError))
 
     with pytest.raises(
         PermissionError,
@@ -476,72 +479,30 @@ def test_denied_fd_inspection_refuses_masking_with_clear_error(tmp_path, monkeyp
     assert isinstance(failure.value.__cause__, PermissionError)
 
 
-PORTAL_MOUNT = (
-    "53 300 0:72 / /run/user/1000/doc rw,nosuid,nodev,relatime shared:349 - fuse.portal portal rw"
-)
+FUSE_CONTROL_SUPER_MAGIC = 0x65735543
+PROC_SUPER_MAGIC = 0x9FA0
+TMPFS_MAGIC = 0x01021994
 
 
 @pytest.mark.parametrize(
-    ("mountinfo", "fdinfo", "refused"),
+    ("filesystem", "refused"),
     [
-        pytest.param(
-            PORTAL_MOUNT, "pos:\t0\nflags:\t0100000\nmnt_id:\t53\n", False, id="nodev-fuse"
-        ),
-        pytest.param(
-            PORTAL_MOUNT.replace("fuse.portal", "fuse"), "mnt_id: 53", False, id="plain-fuse"
-        ),
-        pytest.param(
-            PORTAL_MOUNT.replace("fuse.portal", "fuseblk"), "mnt_id: 53", False, id="fuseblk"
-        ),
-        pytest.param(PORTAL_MOUNT.replace(",nodev", ""), "mnt_id: 53", True, id="fuse-with-dev"),
-        pytest.param(
-            PORTAL_MOUNT.replace("fuse.portal", "ext4"), "mnt_id: 53", True, id="not-fuse"
-        ),
-        pytest.param(
-            PORTAL_MOUNT.replace("fuse.portal", "fusectl"), "mnt_id: 53", True, id="fuse-control"
-        ),
-        pytest.param(
-            PORTAL_MOUNT.replace("nodev", "nodevice"), "mnt_id: 53", True, id="option-prefix"
-        ),
-        pytest.param(
-            PORTAL_MOUNT.replace(",nodev", "") + ",nodev",
-            "mnt_id: 53",
-            True,
-            id="superblock-only-nodev",
-        ),
-        pytest.param(PORTAL_MOUNT, "mnt_id: 54", True, id="foreign-or-detached-mount"),
-        pytest.param(PORTAL_MOUNT, None, True, id="fdinfo-unreadable"),
-        pytest.param(None, "mnt_id: 53", True, id="mountinfo-unreadable"),
-        pytest.param(PORTAL_MOUNT, "pos: 0", True, id="missing-mount-id"),
-        pytest.param(PORTAL_MOUNT, "mnt_id:", True, id="empty-mount-id"),
-        pytest.param(PORTAL_MOUNT, "mnt_id: 53 extra", True, id="malformed-mount-id"),
-        pytest.param(PORTAL_MOUNT, "mnt_id: 53\nmnt_id: 54", True, id="duplicate-mount-id"),
-        pytest.param(
-            PORTAL_MOUNT.replace("53 ", "invalid ", 1), "mnt_id: invalid", True, id="nonnumeric-id"
-        ),
-        pytest.param(
-            PORTAL_MOUNT.partition(" - ")[0] + " - ", "mnt_id: 53", True, id="missing-filesystem"
-        ),
-        pytest.param(
-            "53 300 0:72 / - fuse.portal portal rw", "mnt_id: 53", True, id="truncated-mount"
-        ),
-        pytest.param(PORTAL_MOUNT + "\n" + PORTAL_MOUNT, "mnt_id: 53", True, id="ambiguous-mount"),
-        pytest.param(PORTAL_MOUNT.replace(" - ", " "), "mnt_id: 53", True, id="missing-separator"),
+        pytest.param(Filesystem(FUSE_SUPER_MAGIC, os.ST_NODEV), False, id="nodev-fuse"),
+        pytest.param(Filesystem(FUSE_SUPER_MAGIC, os.ST_NOSUID), True, id="fuse-with-dev"),
+        pytest.param(Filesystem(FUSE_CONTROL_SUPER_MAGIC, os.ST_NODEV), True, id="fuse-control"),
+        pytest.param(Filesystem(TMPFS_MAGIC, os.ST_NODEV), True, id="nodev-devtmpfs"),
+        pytest.param(PermissionError("statfs denied"), True, id="statfs-denied"),
+        pytest.param(FileNotFoundError("descriptor closed"), True, id="descriptor-closed"),
     ],
 )
 def test_denied_descriptor_is_only_skipped_on_a_nodev_fuse_mount(
-    tmp_path, monkeypatch, mountinfo, fdinfo, refused
+    tmp_path, monkeypatch, filesystem, refused
 ):
     inventory, attachment, _hid, _driver = generic_usb(tmp_path)
     process = tmp_path / "proc/1234"
     descriptor = process / "fd/7"
     descriptor.parent.mkdir(parents=True)
     descriptor.touch()
-    if mountinfo is not None:
-        (process / "mountinfo").write_text(mountinfo + "\n")
-    if fdinfo is not None:
-        (process / "fdinfo").mkdir()
-        (process / "fdinfo/7").write_text(fdinfo)
     original_iterdir = Path.iterdir
     original_stat = Path.stat
 
@@ -556,6 +517,7 @@ def test_denied_descriptor_is_only_skipped_on_a_nodev_fuse_mount(
         lambda path: iter([process]) if path == Path("/proc") else original_iterdir(path),
     )
     monkeypatch.setattr(Path, "stat", stat)
+    monkeypatch.setattr(backend_module, "filesystem_of", Mock(side_effect=[filesystem]))
 
     backend = LinuxMaskBackend(inventory)
     if refused:
@@ -565,20 +527,15 @@ def test_denied_descriptor_is_only_skipped_on_a_nodev_fuse_mount(
         backend.reject_unrevoked_handles(attachment)
 
 
-@pytest.mark.parametrize("metadata", ["fdinfo/7", "mountinfo"])
-@pytest.mark.parametrize("error", [PermissionError, OSError, UnicodeDecodeError])
-def test_unreadable_fuse_metadata_refuses_the_exception(tmp_path, monkeypatch, metadata, error):
-    process = tmp_path / "1234"
-
-    def read_text(path, *args, **kwargs):
-        if path == process / metadata:
-            if error is UnicodeDecodeError:
-                raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid")
-            raise error("metadata unavailable")
-        return "mnt_id: 53" if path == process / "fdinfo/7" else PORTAL_MOUNT
-
-    monkeypatch.setattr(Path, "read_text", read_text)
-    assert not LinuxMaskBackend._descriptor_cannot_be_a_device(process, "7")
+def test_filesystem_lookup_reads_the_kernel_type_and_mount_flags():
+    with open("/proc/self/status") as status:
+        descriptor = Path(f"/proc/self/fd/{status.fileno()}")
+        filesystem = filesystem_of(descriptor)
+        assert filesystem.type == PROC_SUPER_MAGIC
+        portable_flags = os.ST_RDONLY | os.ST_NOSUID | os.ST_NODEV | os.ST_NOEXEC
+        assert filesystem.flags & portable_flags == os.statvfs(descriptor).f_flag & portable_flags
+    with pytest.raises(FileNotFoundError):
+        filesystem_of(Path("/proc/self/fd/closed"))
 
 
 def test_fuse_exception_does_not_skip_a_later_direct_usb_handle(tmp_path, monkeypatch):
@@ -592,9 +549,6 @@ def test_fuse_exception_does_not_skip_a_later_direct_usb_handle(tmp_path, monkey
     portal.touch()
     usb = process / "fd/8"
     usb.symlink_to("/dev/null")
-    (process / "fdinfo").mkdir()
-    (process / "fdinfo/7").write_text("mnt_id: 53\n")
-    (process / "mountinfo").write_text(PORTAL_MOUNT)
     original_iterdir, original_stat = Path.iterdir, Path.stat
 
     def iterdir(path):
@@ -611,6 +565,9 @@ def test_fuse_exception_does_not_skip_a_later_direct_usb_handle(tmp_path, monkey
 
     monkeypatch.setattr(Path, "iterdir", iterdir)
     monkeypatch.setattr(Path, "stat", stat)
+    monkeypatch.setattr(
+        backend_module, "filesystem_of", lambda _: Filesystem(FUSE_SUPER_MAGIC, os.ST_NODEV)
+    )
     with pytest.raises(ValueError, match="Process 1234.*direct USB"):
         LinuxMaskBackend(inventory).reject_unrevoked_handles(attachment)
 

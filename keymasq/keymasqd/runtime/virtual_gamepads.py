@@ -141,6 +141,9 @@ async def reconfigure_virtual_gamepads(
     all_devices = list(chain.from_iterable(grabbed_devices.values()))
     # Another round is only needed when input started a task during the last one.
     while output_tasks := _running_output_tasks(all_devices):
+        # A task cancelled before its first step never reports that it started,
+        # and the input reader may be waiting for that.
+        await asyncio.sleep(0)
         for task in output_tasks:
             task.cancel()
         await asyncio.gather(*output_tasks, return_exceptions=True)

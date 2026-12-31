@@ -354,7 +354,10 @@ async def test_running_tap_ends_before_its_gamepad_closes(monkeypatch, live_mana
 
 
 @pytest.mark.asyncio
-async def test_rapidfire_superkey_ends_with_its_removed_gamepad(monkeypatch, live_manager):
+@pytest.mark.parametrize("repeated", [False, True])
+async def test_rapidfire_superkey_ends_with_its_removed_gamepad(
+    monkeypatch, live_manager, repeated
+):
     manager = live_manager
     old = manager.output_state.gamepad_uinput
     rapidfire = SuperkeyActionData(
@@ -363,10 +366,17 @@ async def test_rapidfire_superkey_ends_with_its_removed_gamepad(monkeypatch, liv
     mapping = {
         "key_a": superkey(hold_threshold_ms=1, hold_actions=[rapidfire]),
         "key_b": south_superkey(),
+        "key_r": MappingAction(action_type=ActionType.REPEAT),
     }
     device = add_device(monkeypatch, manager, "1234:5678", mapping)
     await send(device, E.EV_KEY, E.KEY_A, 1)
     await asyncio.sleep(0.005)
+    repeat = None
+    if repeated:
+        await send(device, E.EV_KEY, E.KEY_A, 0)
+        old.writes.clear()
+        repeat = asyncio.create_task(send(device, E.EV_KEY, E.KEY_R, 1))
+        await asyncio.sleep(0.005)
     assert old.writes[-1] == PRESS
 
     for count in (0, 1):
@@ -374,11 +384,31 @@ async def test_rapidfire_superkey_ends_with_its_removed_gamepad(monkeypatch, liv
     pad = manager.output_state.gamepad_uinput
     await send(device, E.EV_KEY, E.KEY_B, 1)
     await asyncio.sleep(0.04)
-    assert pad.writes[-1] == PRESS
+    assert PRESS in pad.writes
     await send(device, E.EV_KEY, E.KEY_B, 0)
+    if repeat is not None:
+        await repeat
 
     assert pad.writes[-1] == RELEASE
     assert not old.used_after_close
+
+
+@pytest.mark.asyncio
+async def test_change_does_not_strand_input_that_is_starting_a_superkey(
+    monkeypatch, live_manager
+):
+    manager = live_manager
+    rapidfire = SuperkeyActionData(
+        action_type="gamepad", target="btn_south", rapidfire_enabled=True
+    )
+    mapping = {"key_a": superkey(tap_actions=[rapidfire])}
+    device = add_device(monkeypatch, manager, "1234:5678", mapping)
+    await send(device, E.EV_KEY, E.KEY_A, 1)
+
+    released = asyncio.create_task(send(device, E.EV_KEY, E.KEY_A, 0))
+    change = asyncio.create_task(manager.set_virtual_gamepads(0))
+
+    await asyncio.wait_for(asyncio.gather(released, change), timeout=1)
 
 
 @pytest.mark.asyncio

@@ -468,7 +468,7 @@ EOF
     '';
   };
 
-  niriExpectedVersion = "26.04";
+  niriExpectedVersion = "26.12";
 
   niriPatched = assert pkgs.niri.version == niriExpectedVersion; pkgs.niri.overrideAttrs (old: {
     postPatch = (old.postPatch or "") + ''

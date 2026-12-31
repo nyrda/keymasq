@@ -1224,9 +1224,11 @@ class TestHardwareSetupDialog:
 
         from keymasq.common.model.core import DeviceType
         from keymasq.gui.wizards.hardware_setup import discovery as hardware_setup_mod
+        from keymasq.gui.wizards.hardware_setup import inventory as hardware_setup_inventory
         from keymasq.gui.wizards.hardware_setup.dialog import HardwareSetupDialog
 
         monkeypatch.setattr(HardwareSetupDialog, "_detect_devices", lambda self: None)
+        monkeypatch.setattr(hardware_setup_inventory, "resolve_stable_path", lambda path: path)
         session_devices = [
             {
                 "path": "/dev/input/event22",
@@ -1450,6 +1452,7 @@ class TestHardwareSetupDialog:
         from keymasq.gui.wizards.hardware_setup.dialog import HardwareSetupDialog
 
         monkeypatch.setattr(HardwareSetupDialog, "_detect_devices", lambda self: None)
+        monkeypatch.setattr(hardware_setup_inventory, "resolve_stable_path", lambda path: path)
         monkeypatch.setattr(
             hardware_setup_mod,
             "session_request",

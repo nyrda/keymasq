@@ -571,12 +571,18 @@ FD targets. The scan selects USB reconnect when an application holds a direct
 USB handle, then checks for remaining handles after takeover. Ordinary driver
 rebind does not revoke an application's open usbfs handle. Inspection failures
 therefore fail the operation. Inaccessible processes are not silently skipped.
-The exception is an inaccessible descriptor whose `fdinfo` mount ID identifies
-exactly one FUSE mount with the per-mount `nodev` option in that process's
-`mountinfo`. Such mounts cannot open device files. Missing, unreadable, malformed,
-or ambiguous metadata refuses the exception, as does a detached mount that no
-longer appears in the process's mount table. Skipping a verified FUSE descriptor
-does not skip the process's other descriptors.
+The exception is an inaccessible descriptor on a FUSE mount with the per-mount
+`nodev` option. FUSE denies `stat()` even to root when the mount belongs to
+another user or user namespace, as with the Flatpak document portal or the
+root file system of a rootless container. Device files cannot be opened through
+such a mount. The scan asks the kernel with one `statfs()` call on the descriptor
+itself, which returns the file system type and the options of the mount the file
+was opened through. The answer does not depend on the root directory, mount
+namespace, or mount table of the process, so it also covers sandboxed processes
+that changed their root, and mounts that were detached since. It involves no
+mount ID that could be reused. A failed lookup, another file system type, or a
+FUSE mount without `nodev` refuses the exception. Skipping a verified FUSE
+descriptor does not skip the process's other descriptors.
 `CAP_SYS_PTRACE` belongs only to the short-lived root job. The scan does not
 inspect input content. USB reconnect records and validates the individual port's
 identity before changing it, refuses hubs and ganged power switching, and repairs

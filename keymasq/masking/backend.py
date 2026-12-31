@@ -16,6 +16,7 @@ from typing import Any, cast
 
 from keymasq.common.types import JsonObject
 from keymasq.masking.commands import SYSTEM_PATH, command_path, host_commands
+from keymasq.masking.filesystem import FUSE_SUPER_MAGIC, filesystem_of
 from keymasq.masking.inventory import (
     DRIVER_NAME,
     HID_NAME,
@@ -285,7 +286,7 @@ class LinuxMaskBackend:
                     except FileNotFoundError:
                         continue
                     except PermissionError:
-                        if self._descriptor_cannot_be_a_device(process, descriptor.name):
+                        if self._descriptor_cannot_be_a_device(descriptor):
                             continue
                         raise
                     if stat.S_ISCHR(info.st_mode) and info.st_rdev in protected:
@@ -307,40 +308,22 @@ class LinuxMaskBackend:
                 ) from error
 
     @staticmethod
-    def _descriptor_cannot_be_a_device(process: Path, descriptor: str) -> bool:
+    def _descriptor_cannot_be_a_device(descriptor: Path) -> bool:
         """Whether a descriptor that denies stat() sits on a nodev FUSE mount.
 
-        A user's FUSE mount, such as the Flatpak document portal, denies even
-        root. The kernel refuses to open device nodes through a nodev mount, so
-        such a descriptor cannot be a handle to a protected device. fdinfo and
-        mountinfo identify the mount without touching the filesystem.
+        A FUSE mount of another user or user namespace, such as the Flatpak
+        document portal or a rootless container, denies even root. The kernel
+        refuses to open device nodes through a nodev mount, so such a descriptor
+        cannot be a handle to a protected device. The kernel answers statfs()
+        for the descriptor's own mount, whatever root or mount namespace the
+        process has. nodev alone proves nothing on other filesystems, because a
+        user can remount a private copy of /dev after opening a device.
         """
         try:
-            fdinfo = (process / "fdinfo" / descriptor).read_text()
-            mountinfo = (process / "mountinfo").read_text()
-        except (OSError, UnicodeError):
+            filesystem = filesystem_of(descriptor)
+        except OSError:
             return False
-        mount_ids = [line.split()[1:] for line in fdinfo.splitlines() if line.startswith("mnt_id:")]
-        if len(mount_ids) != 1 or len(mount_ids[0]) != 1:
-            return False
-        mount_id = mount_ids[0][0]
-        if not mount_id.isascii() or not mount_id.isdecimal():
-            return False
-        matches = []
-        for line in mountinfo.splitlines():
-            mount, separator, filesystem = line.partition(" - ")
-            fields = mount.split()
-            if not fields or fields[0] != mount_id:
-                continue
-            filesystem_fields = filesystem.split()
-            if not separator or len(fields) < 6 or len(filesystem_fields) != 3:
-                return False
-            fstype = filesystem_fields[0]
-            matches.append(
-                (fstype in {"fuse", "fuseblk"} or fstype.startswith(("fuse.", "fuseblk.")))
-                and "nodev" in fields[5].split(",")
-            )
-        return matches == [True]
+        return filesystem.type == FUSE_SUPER_MAGIC and bool(filesystem.flags & os.ST_NODEV)
 
     def rule_matches(self, attachment: Attachment) -> list[str]:
         self.inventory.validate(attachment)

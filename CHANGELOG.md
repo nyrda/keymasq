@@ -41,6 +41,9 @@
 
 - Fixed hardware masking failing on devices whose driver leaves one HID
   interface unclaimed, such as the Logitech G29 wheel.
+- Fixed hardware masking being refused while a sandboxed process with a changed
+  root directory, such as Chrome in a rootless Podman container, had a file open
+  on a FUSE mount.
 - Fixed a key staying stuck down in the compositor when it was pressed at the
   moment Keymasq took over the keyboard, for example while typing during a
   daemon restart.

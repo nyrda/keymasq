@@ -163,9 +163,11 @@ cover it.
 
 The FUSE check runs during VM setup. It creates an ordinary user mount with
 `nodev`, without `allow_other`, and verifies that root cannot stat the held file.
-The exception must recognize its mount through the holder's proc metadata. A lazy
-unmount in the holder's separate mount namespace leaves the file open but removes
-the mount entry, so the same exception must then refuse it.
+The process that holds it changed its root inside its own user namespace, as
+Chromium's sandbox does, so its mount table no longer lists the mount. A scan with
+the capabilities of the hardware job must still accept the file, also after a lazy
+unmount. It must refuse the file while the mount allows device files, and must
+find a device handle that such a process holds.
 
 The daemon retains the installed unit's account, ACL rules, filesystem sandbox,
 and device policy. The test client alone receives access to `/dev/uhid` to emulate

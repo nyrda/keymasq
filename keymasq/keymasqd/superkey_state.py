@@ -35,7 +35,10 @@ from keymasq.keymasqd.runtime.repeat import (
 from keymasq.keymasqd.task_helpers import fire_and_observe
 
 if TYPE_CHECKING:
-    from keymasq.keymasqd.runtime.grabbed_device.types import ActionExecutionDeps
+    from keymasq.keymasqd.runtime.grabbed_device.types import (
+        ActionExecutionDeps,
+        GrabbedDeviceState,
+    )
 
 log = logging.getLogger("keymasqd.superkey")
 
@@ -248,6 +251,11 @@ class SuperkeyMachine:
             keyboard_block_getter=keyboard_block_getter,
             gamepad_output_resolver=gamepad_output_resolver,
         )
+
+    @property
+    def output_state(self) -> "GrabbedDeviceState":
+        """State of the outputs its actions drive, kept apart from the device's own."""
+        return self._action_runtime.state
 
     @property
     def is_retiring(self) -> bool:

@@ -107,15 +107,17 @@ def physical_gamepad_output_device(devices: Sequence[object]) -> object | None:
     return None
 
 
-def _output_tasks(devices: Iterable[object]) -> list[asyncio.Task[object]]:
+def _running_output_tasks(devices: Iterable[object]) -> list[asyncio.Task[object]]:
     """Rapidfire and tap tasks, which keep writing to the output they started with."""
     tasks: list[asyncio.Task[object]] = []
     for device in devices:
         state = getattr(device, "state", None)
-        for name in ("rapidfire_tasks", "tap_tasks"):
-            by_event = getattr(state, name, None)
-            if isinstance(by_event, dict):
-                tasks.extend(cast(dict[object, asyncio.Task[object]], by_event).values())
+        machines = cast(dict[str, object], getattr(state, "superkey_machines", {}))
+        owners = [state, *(getattr(item, "output_state", None) for item in machines.values())]
+        for owner in owners:
+            for name in ("rapidfire_tasks", "tap_tasks"):
+                by_event = cast(dict[str, asyncio.Task[object]], getattr(owner, name, {}))
+                tasks.extend(task for task in by_event.values() if not task.done())
     return tasks
 
 
@@ -137,25 +139,29 @@ async def reconfigure_virtual_gamepads(
 
     await clear_combo_runtime()
     all_devices = list(chain.from_iterable(grabbed_devices.values()))
-    output_tasks = _output_tasks(all_devices)
-    # Nothing may await between here and the switch, so that no input can reach
-    # an output after it was released. The retired ones stay open for the tasks.
-    for device in all_devices:
-        release_outputs = getattr(device, "release_tracked_outputs", None)
-        if callable(release_outputs):
-            release_outputs()
-    if output_devices_active:
-        switch_outputs(count)
-    else:
-        set_inactive_count(count)
+    # Another round is only needed when input started a task during the last one.
+    while output_tasks := _running_output_tasks(all_devices):
+        for task in output_tasks:
+            task.cancel()
+        await asyncio.gather(*output_tasks, return_exceptions=True)
+        await clear_combo_runtime()
 
-    for device in all_devices:
-        reset_runtime = getattr(device, "reset_mapping_runtime_state", None)
-        if callable(reset_runtime):
-            await cast(Awaitable[object], reset_runtime())
-    for task in output_tasks:
-        task.cancel()
-    await asyncio.gather(*output_tasks, return_exceptions=True)
+    # Nothing may await between here and the switch, so that no input can reach
+    # an output after it was released.
+    try:
+        for device in all_devices:
+            release_outputs = getattr(device, "release_tracked_outputs", None)
+            if callable(release_outputs):
+                release_outputs()
+        if output_devices_active:
+            switch_outputs(count)
+        else:
+            set_inactive_count(count)
+    finally:
+        for device in all_devices:
+            reset_runtime = getattr(device, "reset_mapping_runtime_state", None)
+            if callable(reset_runtime):
+                await cast(Awaitable[object], reset_runtime())
 
     if output_devices_active:
         for device in all_devices:

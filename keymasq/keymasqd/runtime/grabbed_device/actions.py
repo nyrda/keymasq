@@ -530,8 +530,15 @@ async def _execute_repeated_superkey_path(
             repeat_event_name,
             deps=deps,
         )
-        await machine.execute_repeat_slot(slot)
-        await machine.stop()
+        machines = device_runtime.state.superkey_machines
+        machine_name = f"{repeat_event_name}#repeat"
+        machines[machine_name] = machine
+        try:
+            await machine.execute_repeat_slot(slot)
+            await machine.stop()
+        finally:
+            if machines.get(machine_name) is machine:
+                del machines[machine_name]
 
     async def execute_path() -> None:
         await execute_repeated_superkey_path(

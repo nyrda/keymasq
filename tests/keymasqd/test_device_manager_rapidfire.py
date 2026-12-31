@@ -64,17 +64,20 @@ class TestRapidfireRelease:
         async def fake_clear_combo_runtime(*_args, **_kwargs) -> None:
             return None
 
-        def fake_configure_virtual_gamepads(*_args, **_kwargs) -> int:
-            assert finalized == ["rapidfire"]
+        def fake_replace_virtual_gamepads(*_args, **_kwargs) -> dict[str, object]:
             manager.output_state.virtual_gamepad_count = 2
-            return 2
+            return {}
+
+        def fake_close_virtual_gamepads(*_args, **_kwargs) -> None:
+            assert finalized == ["rapidfire"]
 
         monkeypatch.setattr(lifecycle, "clear_combo_runtime", fake_clear_combo_runtime)
         monkeypatch.setattr(
             outputs,
-            "configure_virtual_gamepads",
-            fake_configure_virtual_gamepads,
+            "replace_virtual_gamepads",
+            fake_replace_virtual_gamepads,
         )
+        monkeypatch.setattr(outputs, "close_virtual_gamepads", fake_close_virtual_gamepads)
 
         result = await manager.set_virtual_gamepads(2)
 
@@ -100,15 +103,15 @@ class TestRapidfireRelease:
         async def fake_clear_combo_runtime(*_args, **_kwargs) -> None:
             return None
 
-        def fake_configure_virtual_gamepads(*_args, **_kwargs) -> int:
+        def fake_replace_virtual_gamepads(*_args, **_kwargs) -> dict[str, object]:
             manager.output_state.virtual_gamepad_count = 2
-            return 2
+            return {}
 
         monkeypatch.setattr(lifecycle, "clear_combo_runtime", fake_clear_combo_runtime)
         monkeypatch.setattr(
             outputs,
-            "configure_virtual_gamepads",
-            fake_configure_virtual_gamepads,
+            "replace_virtual_gamepads",
+            fake_replace_virtual_gamepads,
         )
 
         result = await manager.set_virtual_gamepads(2)

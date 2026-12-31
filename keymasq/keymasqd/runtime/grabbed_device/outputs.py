@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Mapping
 from typing import cast
 
 import evdev
@@ -520,6 +521,20 @@ def _clear_held_output_bucket(
                 refcounts[bucket].clear()
 
 
+def forget_retired_gamepads(
+    device_runtime: ActionRuntime,
+    retired: Mapping[str, object],
+) -> None:
+    """Drop what is tracked on virtual gamepads that were replaced, by output ID."""
+    for output_id, uinput_dev in retired.items():
+        _clear_held_output_bucket(device_runtime, f"gamepad:{output_id}")
+        mark_passthrough_frame_closed(device_runtime, uinput_dev)
+        recorded = device_runtime.state.analog_gamepad_outputs
+        for state_key, output in list(recorded.items()):
+            if (output.output_id or "virtual-gamepad-1") == output_id:
+                del recorded[state_key]
+
+
 def release_all_keys(
     device_runtime: ActionRuntime,
     *,
@@ -589,11 +604,8 @@ def release_all_keys(
             _clear_held_output_bucket(device_runtime, bucket, held_abs=False)
 
     for bucket, held_abs in list(device_runtime.state.held_output_abs.items()):
-        if not bucket.startswith("gamepad") and not held_abs:
-            continue
-        uinput_dev = devices.get(bucket)
-        writer = uinput_writer(uinput_dev)
-        if writer is None:
+        writer = uinput_writer(devices.get(bucket))
+        if writer is None or not held_abs:
             _clear_held_output_bucket(
                 device_runtime,
                 bucket,
@@ -602,9 +614,7 @@ def release_all_keys(
             )
             continue
         try:
-            handed_over = device_runtime.state.rollover_abs_handed_over.get(bucket, set())
-            axes = held_abs or ({evdev_mod.ecodes.ABS_Z, evdev_mod.ecodes.ABS_RZ} - handed_over)
-            for axis_code in sorted(axes):
+            for axis_code in sorted(held_abs):
                 writer.write(
                     evdev_mod.ecodes.EV_ABS,
                     int(axis_code),
@@ -646,7 +656,6 @@ def release_all_keys(
     device_runtime.state.tap_active.clear()
     device_runtime.state.held_source_keys.clear()
     device_runtime.state.held_source_press_order.clear()
-    device_runtime.state.rollover_abs_handed_over.clear()
     device_runtime.state.combo_passthrough_held.clear()
     device_runtime.state.combo_recalled_bindings.clear()
     device_runtime.state.held_source_actions.clear()

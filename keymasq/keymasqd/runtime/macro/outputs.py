@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from typing import Any
 
@@ -230,6 +230,26 @@ def track_macro_abs_value(
         return
     held.add(key)
     held_refcount[key] = held_refcount.get(key, 0) + 1
+
+
+def forget_macro_held_outputs(
+    manager: MacroManager, output_classes: Collection[str], *, deps: MacroRuntimeDeps
+) -> None:
+    """Drop holds on replaced outputs, and the releases still in their timelines."""
+    state = manager.macro_state
+    for event_type, instances in (
+        (deps.evdev_mod.ecodes.EV_KEY, state.instance_held),
+        (deps.evdev_mod.ecodes.EV_ABS, state.instance_held_abs),
+    ):
+        for instance_id, held in instances.items():
+            gone = [key for key in held if key[0] in output_classes]
+            held.difference_update(gone)
+            state.pause_released.setdefault(instance_id, set()).update(
+                (output_class, event_type, code) for output_class, code in gone
+            )
+    for refcounts in (state.held_refcount, state.held_abs_refcount):
+        for key in [key for key in refcounts if key[0] in output_classes]:
+            del refcounts[key]
 
 
 def release_macro_held_for_instance(

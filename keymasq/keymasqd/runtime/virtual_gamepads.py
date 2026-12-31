@@ -3,8 +3,9 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from itertools import chain
 from typing import cast
 
 import evdev
@@ -38,7 +39,7 @@ class GamepadOutputTarget:
 
 
 type ClearComboRuntime = Callable[[], Awaitable[None]]
-type ConfigureVirtualGamepads = Callable[[int], None]
+type SwitchVirtualGamepads = Callable[[int], None]
 
 
 def resolved_hardware_analog_inputs(device: object) -> dict[str, object]:
@@ -106,6 +107,20 @@ def physical_gamepad_output_device(devices: Sequence[object]) -> object | None:
     return None
 
 
+def _running_output_tasks(devices: Iterable[object]) -> list[asyncio.Task[object]]:
+    """Rapidfire and tap tasks, which keep writing to the output they started with."""
+    tasks: list[asyncio.Task[object]] = []
+    for device in devices:
+        state = getattr(device, "state", None)
+        machines = cast(dict[str, object], getattr(state, "superkey_machines", {}))
+        owners = [state, *(getattr(item, "output_state", None) for item in machines.values())]
+        for owner in owners:
+            for name in ("rapidfire_tasks", "tap_tasks"):
+                by_event = cast(dict[str, asyncio.Task[object]], getattr(owner, name, {}))
+                tasks.extend(task for task in by_event.values() if not task.done())
+    return tasks
+
+
 async def reconfigure_virtual_gamepads(
     *,
     count: int,
@@ -113,48 +128,49 @@ async def reconfigure_virtual_gamepads(
     output_devices_active: bool,
     grabbed_devices: Mapping[str, Sequence[object]],
     clear_combo_runtime: ClearComboRuntime,
-    configure_outputs: ConfigureVirtualGamepads,
+    switch_outputs: SwitchVirtualGamepads,
     set_inactive_count: Callable[[int], None],
     logger: logging.Logger,
     configuration_changed: bool = False,
 ) -> JsonObject:
-    """Reset dependent output state before replacing virtual gamepads."""
+    """Move grabbed devices to new virtual gamepads and reset what depended on the old ones."""
     if count == current_count and not configuration_changed:
         return {"status": "ok", "count": count}
 
-    cancelled_tasks: list[asyncio.Task[None]] = []
     await clear_combo_runtime()
-    for devices in grabbed_devices.values():
-        for device in devices:
-            state = getattr(device, "state", None)
-            rapidfire_tasks = getattr(state, "rapidfire_tasks", {})
-            if isinstance(rapidfire_tasks, dict):
-                for task in cast(dict[object, object], rapidfire_tasks).values():
-                    if isinstance(task, asyncio.Task) and not task.done():
-                        cancelled_tasks.append(cast(asyncio.Task[None], task))
+    all_devices = list(chain.from_iterable(grabbed_devices.values()))
+    # Another round is only needed when input started a task during the last one.
+    while output_tasks := _running_output_tasks(all_devices):
+        # A task cancelled before its first step never reports that it started,
+        # and the input reader may be waiting for that.
+        await asyncio.sleep(0)
+        for task in output_tasks:
+            task.cancel()
+        await asyncio.gather(*output_tasks, return_exceptions=True)
+        await clear_combo_runtime()
+
+    # Nothing may await between here and the switch, so that no input can reach
+    # an output after it was released.
+    try:
+        for device in all_devices:
             release_outputs = getattr(device, "release_tracked_outputs", None)
             if callable(release_outputs):
                 release_outputs()
+        if output_devices_active:
+            switch_outputs(count)
+        else:
+            set_inactive_count(count)
+    finally:
+        for device in all_devices:
             reset_runtime = getattr(device, "reset_mapping_runtime_state", None)
             if callable(reset_runtime):
                 await cast(Awaitable[object], reset_runtime())
 
-    if cancelled_tasks:
-        unique_tasks = list(dict.fromkeys(cancelled_tasks))
-        for task in unique_tasks:
-            if not task.done():
-                task.cancel()
-        await asyncio.gather(*unique_tasks, return_exceptions=True)
-
     if output_devices_active:
-        configure_outputs(count)
-        for devices in grabbed_devices.values():
-            for device in devices:
-                restore_axes = getattr(device, "restore_default_output_axes", None)
-                if callable(restore_axes):
-                    restore_axes()
-    else:
-        set_inactive_count(count)
+        for device in all_devices:
+            restore_axes = getattr(device, "restore_default_output_axes", None)
+            if callable(restore_axes):
+                restore_axes()
     logger.info("Configured %d virtual gamepad output(s)", count)
     return {"status": "ok", "count": count}
 

@@ -351,7 +351,7 @@ def create_virtual_device(
     return uinput_dev
 
 
-def configure_virtual_gamepads(
+def replace_virtual_gamepads(
     manager: _OutputManager,
     count: int,
     *,
@@ -359,7 +359,8 @@ def configure_virtual_gamepads(
     log: logging.Logger,
     uinput_writer: UInputWriter,
     config: VirtualDeviceConfig | None = None,
-) -> int:
+) -> dict[str, ClosableUInput]:
+    """Switch to the configured gamepads and return the retired ones, still open."""
     count = clamp_virtual_gamepad_count(count)
     output_state = cast(Any, manager.output_state)
     if not hasattr(output_state, "virtual_gamepad_uinputs"):
@@ -389,15 +390,10 @@ def configure_virtual_gamepads(
                 log.exception("Failed to close prepared virtual gamepad %s", output_id)
         raise
 
-    for output_id in sorted((set(current) - desired_ids) | (set(current) & set(prepared))):
-        uinput_dev = current.pop(output_id)
-        try:
-            uinput_dev.close()
-        except OSError as exc:
-            log.warning("Failed to close virtual gamepad %s: %s", output_id, exc)
-        except Exception:
-            log.exception("Unexpected failure closing virtual gamepad %s", output_id)
-        current_specs.pop(output_id, None)
+    retired = {
+        output_id: current.pop(output_id)
+        for output_id in sorted((set(current) - desired_ids) | (set(current) & set(prepared)))
+    }
 
     for output_id, uinput_dev in prepared.items():
         device = desired[output_id]
@@ -407,7 +403,17 @@ def configure_virtual_gamepads(
     output_state.virtual_gamepad_count = count
     output_state.virtual_device_config = config
     output_state.virtual_device_specs = desired
-    return count
+    return retired
+
+
+def close_virtual_gamepads(retired: Mapping[str, ClosableUInput], *, log: logging.Logger) -> None:
+    for output_id, uinput_dev in retired.items():
+        try:
+            uinput_dev.close()
+        except OSError as exc:
+            log.warning("Failed to close virtual gamepad %s: %s", output_id, exc)
+        except Exception:
+            log.exception("Unexpected failure closing virtual gamepad %s", output_id)
 
 
 def _initialize_global_uinputs(
@@ -474,7 +480,7 @@ def _initialize_global_uinputs(
         product=mouse_product,
     )
 
-    configure_virtual_gamepads(
+    replace_virtual_gamepads(
         manager,
         getattr(manager.output_state, "virtual_gamepad_count", 1),
         evdev_mod=evdev_mod,

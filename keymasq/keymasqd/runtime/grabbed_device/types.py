@@ -252,9 +252,6 @@ class GrabbedDeviceState:
     # and all of them are cancelled when the device releases its outputs.
     rollover_key_tails: dict[str, asyncio.Task[object]] = field(default_factory=dict)
     rollover_tasks: set[asyncio.Task[object]] = field(default_factory=set)
-    # Gamepad axes whose output moved to a rollover member on another device.
-    # Releasing this device's outputs leaves them alone.
-    rollover_abs_handed_over: dict[str, set[int]] = field(default_factory=dict)
     held_profile_trigger_events: set[str] = field(default_factory=set)
     analog_axis_values: dict[str, dict[str, float]] = field(default_factory=dict)
     # Physical coordinates survive per-control resets; evdev reports only changes.

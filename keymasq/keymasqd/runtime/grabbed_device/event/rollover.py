@@ -918,6 +918,3 @@ def _forget_tracked_outputs(runtime: GrabbedDeviceRuntime, moved: set[TrackedOut
             state.held_output_keys.get(bucket, set()).discard(code)
         else:
             state.held_output_abs.get(bucket, set()).discard(code)
-            # Releasing this device's outputs resets untracked trigger axes.
-            # This one belongs to another device now.
-            state.rollover_abs_handed_over.setdefault(bucket, set()).add(code)

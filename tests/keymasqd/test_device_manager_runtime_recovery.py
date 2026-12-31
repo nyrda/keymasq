@@ -33,6 +33,7 @@ from keymasq.keymasqd.superkey_state import SuperkeyActionData, SuperkeyConfig
 from tests.keymasqd.device_manager_support import (
     FakeUInput,
     combo_runtime_deps,
+    grabbed_event_processing_deps,
     make_grabbed_device,
 )
 
@@ -332,12 +333,10 @@ class TestRuntimeFailureCleanup:
     ) -> None:
         cleanup = AsyncMock()
         keyboard_uinput = FakeUInput()
-        gamepad_uinput = FakeUInput()
         device = make_grabbed_device(
             monkeypatch,
             device_type=DeviceType.KEYBOARD,
             keyboard_uinput=keyboard_uinput,
-            gamepad_uinput=gamepad_uinput,
             runtime_cleanup_callback=cleanup,
             running=True,
         )
@@ -357,11 +356,42 @@ class TestRuntimeFailureCleanup:
             (evdev.ecodes.EV_KEY, evdev.ecodes.KEY_A, 1),
             (evdev.ecodes.EV_KEY, evdev.ecodes.KEY_A, 0),
         ]
-        assert gamepad_uinput.writes[-2:] == [
-            (evdev.ecodes.EV_ABS, evdev.ecodes.ABS_Z, 0),
-            (evdev.ecodes.EV_ABS, evdev.ecodes.ABS_RZ, 0),
-        ]
         assert device.state.held_output_keys["keyboard"] == set()
+
+    @pytest.mark.asyncio
+    async def test_releasing_a_device_keeps_a_trigger_another_device_holds(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        gamepad = FakeUInput()
+        trigger = MappingAction(
+            action_type=ActionType.GAMEPAD_AXIS, target="abs_rz", axis_value=255
+        )
+        holder, other = (
+            make_grabbed_device(
+                monkeypatch,
+                hardware_id=hardware_id,
+                button_map={"key_a": "key_a"},
+                mapping={"key_a": trigger},
+                gamepad_uinput=gamepad,
+                running=True,
+            )
+            for hardware_id in ("1234:5678", "9999:0001")
+        )
+        for device, values in ((other, (1, 0)), (holder, (1,))):
+            for value in values:
+                await pipeline.process_event(
+                    device,
+                    evdev.InputEvent(0, 0, evdev.ecodes.EV_KEY, evdev.ecodes.KEY_A, value),
+                    deps=grabbed_event_processing_deps(),
+                )
+        gamepad.writes.clear()
+
+        await other.release()
+        assert gamepad.writes == []
+
+        await holder.release()
+        assert gamepad.writes == [(evdev.ecodes.EV_ABS, evdev.ecodes.ABS_RZ, 0)]
 
     @pytest.mark.asyncio
     async def test_event_processing_error_resets_analog_controls(

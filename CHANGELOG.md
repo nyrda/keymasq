@@ -51,6 +51,8 @@
   button press when a controller, tap action, or macro was using the gamepad at
   that moment, and the repeated `Unexpected failure releasing gamepad ABS axes`
   log errors afterwards.
+- Fixed a held trigger on a virtual gamepad being let go when another grabbed
+  device disconnected or was released.
 
 ## 0.21.1 - 2026-10-30
 

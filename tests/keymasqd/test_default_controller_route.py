@@ -166,7 +166,7 @@ async def test_output_replacement_releases_old_state_and_uses_new_instance(route
         output_devices_active=True,
         grabbed_devices={device.hardware_id: [device]},
         clear_combo_runtime=AsyncMock(),
-        configure_outputs=lambda _: state.virtual_gamepad_uinputs.update(
+        switch_outputs=lambda _: state.virtual_gamepad_uinputs.update(
             {"virtual-gamepad-1": replacement}
         ),
         set_inactive_count=Mock(),
@@ -361,7 +361,7 @@ async def test_startup_and_replacement_publish_unchanged_axes(monkeypatch, route
         count=1, current_count=1, output_devices_active=True,
         grabbed_devices={device.hardware_id: [device]},
         clear_combo_runtime=AsyncMock(),
-        configure_outputs=lambda _: state.virtual_gamepad_uinputs.update(
+        switch_outputs=lambda _: state.virtual_gamepad_uinputs.update(
             {"virtual-gamepad-1": replacement}
         ),
         set_inactive_count=Mock(), logger=logging.getLogger(__name__),

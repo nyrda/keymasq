@@ -39,7 +39,7 @@ class GamepadOutputTarget:
 
 
 type ClearComboRuntime = Callable[[], Awaitable[None]]
-type ConfigureVirtualGamepads = Callable[[int], None]
+type SwitchVirtualGamepads = Callable[[int], None]
 
 
 def resolved_hardware_analog_inputs(device: object) -> dict[str, object]:
@@ -126,47 +126,42 @@ async def reconfigure_virtual_gamepads(
     output_devices_active: bool,
     grabbed_devices: Mapping[str, Sequence[object]],
     clear_combo_runtime: ClearComboRuntime,
-    configure_outputs: ConfigureVirtualGamepads,
+    switch_outputs: SwitchVirtualGamepads,
     set_inactive_count: Callable[[int], None],
     logger: logging.Logger,
     configuration_changed: bool = False,
 ) -> JsonObject:
-    """Reset dependent output state before replacing virtual gamepads."""
+    """Move grabbed devices to new virtual gamepads and reset what depended on the old ones."""
     if count == current_count and not configuration_changed:
         return {"status": "ok", "count": count}
 
-    output_tasks: list[asyncio.Task[object]] = []
     await clear_combo_runtime()
-    for devices in grabbed_devices.values():
-        for device in devices:
-            # The release forgets rapidfire tasks before they have ended.
-            output_tasks.extend(_output_tasks([device]))
-            release_outputs = getattr(device, "release_tracked_outputs", None)
-            if callable(release_outputs):
-                release_outputs()
-            reset_runtime = getattr(device, "reset_mapping_runtime_state", None)
-            if callable(reset_runtime):
-                await cast(Awaitable[object], reset_runtime())
-
-    # Input keeps arriving until the outputs are closed, and can start more of them.
-    while output_tasks := [
-        task
-        for task in (*output_tasks, *_output_tasks(chain.from_iterable(grabbed_devices.values())))
-        if not task.done()
-    ]:
-        for task in output_tasks:
-            task.cancel()
-        await asyncio.gather(*output_tasks, return_exceptions=True)
-
+    all_devices = list(chain.from_iterable(grabbed_devices.values()))
+    output_tasks = _output_tasks(all_devices)
+    # Nothing may await between here and the switch, so that no input can reach
+    # an output after it was released. The retired ones stay open for the tasks.
+    for device in all_devices:
+        release_outputs = getattr(device, "release_tracked_outputs", None)
+        if callable(release_outputs):
+            release_outputs()
     if output_devices_active:
-        configure_outputs(count)
-        for devices in grabbed_devices.values():
-            for device in devices:
-                restore_axes = getattr(device, "restore_default_output_axes", None)
-                if callable(restore_axes):
-                    restore_axes()
+        switch_outputs(count)
     else:
         set_inactive_count(count)
+
+    for device in all_devices:
+        reset_runtime = getattr(device, "reset_mapping_runtime_state", None)
+        if callable(reset_runtime):
+            await cast(Awaitable[object], reset_runtime())
+    for task in output_tasks:
+        task.cancel()
+    await asyncio.gather(*output_tasks, return_exceptions=True)
+
+    if output_devices_active:
+        for device in all_devices:
+            restore_axes = getattr(device, "restore_default_output_axes", None)
+            if callable(restore_axes):
+                restore_axes()
     logger.info("Configured %d virtual gamepad output(s)", count)
     return {"status": "ok", "count": count}
 

@@ -78,6 +78,7 @@ from keymasq.keymasqd.runtime.grab.state import (
     GrabRequest,
     GrabRuntimeState,
 )
+from keymasq.keymasqd.runtime.grabbed_device import outputs as grabbed_outputs
 from keymasq.keymasqd.runtime.grabbed_device.device import GrabbedDevice
 from keymasq.keymasqd.runtime.grabbed_device.event import pipeline
 from keymasq.keymasqd.runtime.grabbed_device.event.rollover import resettle_rollover_group
@@ -282,31 +283,37 @@ class DeviceManager(CursorManagerMixin, MacroManagerMixin, ComboManagerMixin):
                     deps=support.combo_runtime_deps(),
                 )
 
-            def configure_outputs(configured_count: int) -> None:
-                previous = dict(self.output_state.virtual_gamepad_uinputs)
-                outputs.configure_virtual_gamepads(
-                    cast(Any, self),
-                    configured_count,
-                    evdev_mod=evdev,  # pyright: ignore[reportArgumentType]
-                    log=log,
-                    uinput_writer=adapters.identity_uinput_writer,
-                    config=config,
-                )
-                self._replace_virtual_gamepads(previous)
+            retired: dict[str, adapters.ClosableUInput] = {}
 
-            result = await virtual_gamepads.reconfigure_virtual_gamepads(
-                count=clamped_count,
-                current_count=self.output_state.virtual_gamepad_count,
-                output_devices_active=self.output_state.initialized,
-                grabbed_devices=cast(Any, self.grabbed_devices),
-                clear_combo_runtime=clear_runtime,
-                configure_outputs=configure_outputs,
-                set_inactive_count=lambda value: setattr(
-                    self.output_state, "virtual_gamepad_count", value
-                ),
-                logger=log,
-                configuration_changed=configuration_changed,
-            )
+            def switch_outputs(configured_count: int) -> None:
+                retired.update(
+                    outputs.replace_virtual_gamepads(
+                        cast(Any, self),
+                        configured_count,
+                        evdev_mod=evdev,  # pyright: ignore[reportArgumentType]
+                        log=log,
+                        uinput_writer=adapters.identity_uinput_writer,
+                        config=config,
+                    )
+                )
+                self._forget_retired_gamepads(retired)
+
+            try:
+                result = await virtual_gamepads.reconfigure_virtual_gamepads(
+                    count=clamped_count,
+                    current_count=self.output_state.virtual_gamepad_count,
+                    output_devices_active=self.output_state.initialized,
+                    grabbed_devices=cast(Any, self.grabbed_devices),
+                    clear_combo_runtime=clear_runtime,
+                    switch_outputs=switch_outputs,
+                    set_inactive_count=lambda value: setattr(
+                        self.output_state, "virtual_gamepad_count", value
+                    ),
+                    logger=log,
+                    configuration_changed=configuration_changed,
+                )
+            finally:
+                outputs.close_virtual_gamepads(retired, log=log)
             if not self.output_state.initialized and configuration_changed:
                 self.output_state.virtual_device_config = config
                 self.output_state.virtual_device_specs = {
@@ -317,22 +324,15 @@ class DeviceManager(CursorManagerMixin, MacroManagerMixin, ComboManagerMixin):
                 result["virtual_devices"] = config_to_json(config)
             return result
 
-    def _replace_virtual_gamepads(self, previous: Mapping[str, object]) -> None:
-        current = self.output_state.virtual_gamepad_uinputs
-        if current == previous:
-            return
-        closed = {
-            output_id: uinput
-            for output_id, uinput in previous.items()
-            if current.get(output_id) is not uinput
-        }
+    def _forget_retired_gamepads(self, retired: Mapping[str, object]) -> None:
         for devices in self.grabbed_devices.values():
             for device in devices:
-                device.replace_virtual_gamepads(
-                    closed, cast(evdev.UInput | None, self.output_state.gamepad_uinput)
-                )
+                device.gamepad_uinput = cast(evdev.UInput | None, self.output_state.gamepad_uinput)
+                grabbed_outputs.forget_retired_gamepads(device, retired)
         macro_outputs.forget_macro_held_outputs(
-            self, {f"gamepad:{output_id}" for output_id in closed}
+            self,
+            {f"gamepad:{output_id}" for output_id in retired},
+            deps=self._macro_runtime_deps_with_diagnostics(),
         )
 
     def resolve_gamepad_output(

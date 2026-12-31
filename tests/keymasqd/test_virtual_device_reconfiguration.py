@@ -9,6 +9,7 @@ import evdev
 import pytest
 
 from keymasq.common.model.actions import MappingAction
+from keymasq.common.model.analog import AnalogControlConfig, AnalogGamepadOutputConfig
 from keymasq.common.model.core import ActionType, DeviceType, SuperkeyMode
 from keymasq.common.virtual_device_templates import (
     LOGITECH_EXTREME_3D_TEMPLATE,
@@ -20,11 +21,15 @@ from keymasq.common.virtual_device_templates import (
 )
 from keymasq.keymasqd.device_manager import DeviceManager
 from keymasq.keymasqd.runtime import outputs
+from keymasq.keymasqd.runtime.analog.gamepad import emit_gamepad_output
 from keymasq.keymasqd.runtime.default_controller_route import DefaultControllerRoute
 from keymasq.keymasqd.runtime.grabbed_device import grab
-from keymasq.keymasqd.runtime.grabbed_device.event.pipeline import process_event
+from keymasq.keymasqd.runtime.grabbed_device.event.pipeline import (
+    build_action_execution_deps,
+    process_event,
+)
 from keymasq.keymasqd.runtime.virtual_gamepads import GamepadOutputRouter
-from keymasq.keymasqd.superkey_state import SuperkeyConfig
+from keymasq.keymasqd.superkey_state import SuperkeyActionData, SuperkeyConfig
 from tests.keymasqd.device_manager_support import (
     grabbed_event_processing_deps,
     make_grabbed_device,
@@ -60,7 +65,7 @@ def test_failed_replacement_preserves_all_existing_outputs(monkeypatch):
     monkeypatch.setattr(outputs, "create_virtual_device", create)
     manager: Any = SimpleNamespace(output_state=state)
     with pytest.raises(OSError, match="device creation failed"):
-        outputs.configure_virtual_gamepads(
+        outputs.replace_virtual_gamepads(
             manager,
             0,
             config=changed,
@@ -77,7 +82,7 @@ def test_failed_replacement_preserves_all_existing_outputs(monkeypatch):
 
     replacement, added = Mock(), Mock()
     create.side_effect = [replacement, added]
-    outputs.configure_virtual_gamepads(
+    retired = outputs.replace_virtual_gamepads(
         manager,
         0,
         config=changed,
@@ -85,8 +90,7 @@ def test_failed_replacement_preserves_all_existing_outputs(monkeypatch):
         log=logging.getLogger(__name__),
         uinput_writer=lambda device: device,
     )
-    old.close.assert_called_once_with()
-    removed.close.assert_called_once_with()
+    assert retired == {"flight": old, "removed": removed}
     assert state.virtual_gamepad_uinputs == {"flight": replacement, "new": added}
     assert state.virtual_device_config == changed
 
@@ -110,7 +114,7 @@ def test_switching_an_output_off_and_on_leaves_other_outputs_connected(monkeypat
     manager: Any = SimpleNamespace(output_state=outputs.OutputRuntimeState())
 
     def configure(enabled):
-        outputs.configure_virtual_gamepads(
+        retired = outputs.replace_virtual_gamepads(
             manager,
             0,
             config=VirtualDeviceConfig(
@@ -125,13 +129,11 @@ def test_switching_an_output_off_and_on_leaves_other_outputs_connected(monkeypat
             log=logging.getLogger(__name__),
             uinput_writer=lambda device: device,
         )
-        return manager.output_state.virtual_gamepad_uinputs
+        return retired, manager.output_state.virtual_gamepad_uinputs
 
-    assert configure(True) == {"kept": kept, "switched": first}
-    assert configure(False) == {"kept": kept}
-    first.close.assert_called_once_with()
-    assert configure(True) == {"kept": kept, "switched": second}
-    kept.close.assert_not_called()
+    assert configure(True) == ({}, {"kept": kept, "switched": first})
+    assert configure(False) == ({"switched": first}, {"kept": kept})
+    assert configure(True) == ({}, {"kept": kept, "switched": second})
 
 
 def test_only_unconfigured_outputs_warn_about_dropped_output(caplog):
@@ -227,9 +229,9 @@ async def send(device, event_type, code, value):
     )
 
 
-def pad_config(name):
+def pad_config(name, template=XBOX_360_TEMPLATE):
     return config_to_json(
-        VirtualDeviceConfig(devices=(VirtualDeviceInstance("pad", XBOX_360_TEMPLATE.id, name),))
+        VirtualDeviceConfig(devices=(VirtualDeviceInstance("pad", template.id, name),))
     )
 
 
@@ -237,26 +239,8 @@ def south(**kwargs):
     return MappingAction(action_type=ActionType.GAMEPAD, target="btn_south", **kwargs)
 
 
-def south_superkey(name):
-    return MappingAction(
-        action_type=ActionType.SUPERKEY,
-        superkey_config=SuperkeyConfig(
-            name=name,
-            mode=SuperkeyMode.OVERLOAD,
-            overload_actions=[south(output_id="pad")],
-        ),
-    )
-
-
-async def input_during(monkeypatch, manager, reconfigure, handle_input):
-    """Handle input while the reconfiguration waits for a rapidfire key to stop."""
-    rapidfire = MappingAction(
-        action_type=ActionType.KEYBOARD, target="key_f13", rapidfire_enabled=True
-    )
-    turbo = add_device(monkeypatch, manager, "9999:0001", {"key_t": rapidfire})
-    await send(turbo, E.EV_KEY, E.KEY_T, 1)
-    await asyncio.sleep(0)
-    await asyncio.gather(reconfigure, handle_input)
+def errors(caplog):
+    return [record for record in caplog.records if record.levelno >= logging.ERROR]
 
 
 @pytest.mark.asyncio
@@ -273,92 +257,153 @@ async def test_grabbed_device_follows_recreated_default_gamepad(monkeypatch, liv
     grab.seed_startup_held_actions(device)
 
     assert pad.writes == [RELEASE]
-    assert not [record for record in caplog.records if record.levelno >= logging.ERROR]
+    assert not errors(caplog)
 
 
 @pytest.mark.asyncio
-async def test_press_on_replaced_gamepad_does_not_count_as_held_on_the_new_one(
-    monkeypatch, live_manager
+@pytest.mark.parametrize(
+    "action",
+    [
+        south(output_id="pad"),
+        south(output_id="pad", tap_enabled=True, tap_hold_ms=20),
+        south(output_id="pad", rapidfire_enabled=True),
+        MappingAction(
+            action_type=ActionType.SUPERKEY,
+            superkey_config=SuperkeyConfig(
+                name="overload",
+                mode=SuperkeyMode.OVERLOAD,
+                overload_actions=[south(output_id="pad")],
+            ),
+        ),
+    ],
+    ids=["button", "tap", "rapidfire", "superkey"],
+)
+async def test_input_during_a_change_reaches_only_the_new_gamepad(
+    monkeypatch, live_manager, caplog, action
 ):
     manager = live_manager
     await manager.set_virtual_gamepads(1, pad_config("Old"))
     old = manager.output_state.virtual_gamepad_uinputs["pad"]
-    mapping = {"key_a": south_superkey("first"), "key_b": south_superkey("second")}
-    device = add_device(monkeypatch, manager, "1234:5678", mapping)
-
-    await input_during(
-        monkeypatch,
-        manager,
-        manager.set_virtual_gamepads(1, pad_config("New")),
-        send(device, E.EV_KEY, E.KEY_A, 1),
+    device = add_device(monkeypatch, manager, "1234:5678", {"key_a": action})
+    # Stopping the rapidfire key makes the change wait, which lets the press in.
+    rapidfire = MappingAction(
+        action_type=ActionType.KEYBOARD, target="key_f13", rapidfire_enabled=True
     )
-    assert old.closed
-    assert old.writes[-1] == PRESS
+    turbo = add_device(monkeypatch, manager, "9999:0001", {"key_t": rapidfire})
+    await send(turbo, E.EV_KEY, E.KEY_T, 1)
+    await asyncio.sleep(0)
+
+    async def press():
+        assert not old.closed
+        await send(device, E.EV_KEY, E.KEY_A, 1)
+
+    await asyncio.gather(manager.set_virtual_gamepads(1, pad_config("New")), press())
+    await asyncio.sleep(0.001)
     replacement = manager.output_state.virtual_gamepad_uinputs["pad"]
-    replacement.writes.clear()
+    assert old.closed
+    assert PRESS not in old.writes
+    assert PRESS in replacement.writes
 
-    await send(device, E.EV_KEY, E.KEY_B, 1)
-
-    assert replacement.writes == [PRESS]
+    await send(device, E.EV_KEY, E.KEY_A, 0)
+    await asyncio.sleep(0.03)
+    assert replacement.writes[-1] == RELEASE
+    assert not errors(caplog)
 
 
 @pytest.mark.asyncio
 async def test_gamepad_can_close_inside_a_routed_controller_report(monkeypatch, live_manager):
     manager = live_manager
-    old = manager.output_state.gamepad_uinput
     device = add_device(monkeypatch, manager, "1234:5678", {}, device_type=DeviceType.GAMEPAD)
     device.default_route = DefaultControllerRoute("virtual-gamepad-1", {E.ABS_X: (0, 255)})
+    await send(device, E.EV_ABS, E.ABS_X, 255)
 
-    await input_during(
-        monkeypatch,
-        manager,
-        manager.set_virtual_gamepads(0),
-        send(device, E.EV_ABS, E.ABS_X, 255),
-    )
-    assert old.closed
-    assert old.writes[-1] == (E.EV_ABS, E.ABS_X, 32767)
+    await manager.set_virtual_gamepads(0)
     await send(device, E.EV_SYN, E.SYN_REPORT, 0)
-    device.release_tracked_outputs()
-
     await manager.set_virtual_gamepads(1)
-    pad = manager.output_state.gamepad_uinput
+
     await send(device, E.EV_KEY, E.BTN_SOUTH, 1)
-    assert pad.writes[-1] == PRESS
+    assert manager.output_state.gamepad_uinput.writes[-1] == PRESS
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("during_reset", [False, True])
-async def test_running_tap_ends_before_its_gamepad_closes(
-    monkeypatch, live_manager, caplog, during_reset
+@pytest.mark.parametrize(
+    "action",
+    [
+        south(tap_enabled=True, tap_hold_ms=20),
+        MappingAction(
+            action_type=ActionType.SUPERKEY,
+            superkey_config=SuperkeyConfig(
+                name="pattern",
+                hold_threshold_ms=1,
+                hold_actions=[
+                    SuperkeyActionData(
+                        action_type="gamepad", target="btn_south", rapidfire_enabled=True
+                    )
+                ],
+            ),
+        ),
+    ],
+    ids=["tap", "superkey-rapidfire"],
+)
+async def test_running_output_task_ends_before_its_gamepad_closes(
+    monkeypatch, live_manager, caplog, action
 ):
     manager = live_manager
     old = manager.output_state.gamepad_uinput
-    tap = south(tap_enabled=True, tap_hold_ms=20)
-    device = add_device(monkeypatch, manager, "1234:5678", {"key_a": tap})
-    pressed = send(device, E.EV_KEY, E.KEY_A, 1)
+    device = add_device(monkeypatch, manager, "1234:5678", {"key_a": action})
+    await send(device, E.EV_KEY, E.KEY_A, 1)
+    await asyncio.sleep(0.005)
+    assert PRESS in old.writes
 
-    if during_reset:
-        await input_during(monkeypatch, manager, manager.set_virtual_gamepads(0), pressed)
-    else:
-        await pressed
-        await asyncio.sleep(0)
-        await manager.set_virtual_gamepads(0)
+    await manager.set_virtual_gamepads(0)
+    await asyncio.sleep(0.05)
 
     assert old.closed
-    await asyncio.sleep(0.05)
-    assert PRESS in old.writes
     assert [write for write in old.writes if write[0] == E.EV_KEY][-1] == RELEASE
-    assert not [record for record in caplog.records if record.levelno >= logging.ERROR]
+    assert not errors(caplog)
 
 
 @pytest.mark.asyncio
-async def test_macro_hold_ends_with_its_gamepad(live_manager):
+async def test_analog_position_is_not_reset_on_a_gamepad_with_another_template(
+    monkeypatch, live_manager
+):
+    manager = live_manager
+    await manager.set_virtual_gamepads(1, pad_config("Old", LOGITECH_EXTREME_3D_TEMPLATE))
+    device = add_device(monkeypatch, manager, "1234:5678", {})
+    device.analog_axis_output_codes = {
+        ("left_stick", "x"): E.ABS_X,
+        ("left_stick", "y"): E.ABS_Y,
+    }
+    device.state.analog_axis_values["stick"] = {"x": 1.0, "y": 0.0}
+    emit_gamepad_output(
+        device,
+        "stick",
+        "left_stick",
+        AnalogControlConfig(
+            name="Stick",
+            gamepad_output=AnalogGamepadOutputConfig(enabled=True, output_id="pad"),
+        ),
+        deps=build_action_execution_deps(),
+    )
+    old = manager.output_state.virtual_gamepad_uinputs["pad"]
+    assert (E.EV_ABS, E.ABS_X, 1023) in old.writes
+
+    await manager.set_virtual_gamepads(1, pad_config("New"))
+
+    assert (E.EV_ABS, E.ABS_X, 511) in old.writes[old.writes.index((E.EV_ABS, E.ABS_X, 1023)) :]
+    replacement = manager.output_state.virtual_gamepad_uinputs["pad"]
+    assert not [write for write in replacement.writes if write[2]]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("cancelled", [False, True])
+async def test_macro_hold_ends_with_its_gamepad(live_manager, cancelled):
     manager = live_manager
     old = manager.output_state.gamepad_uinput
     await manager.play_macro(
         macro_events=[
             {"type": kind, "code": code, "value": value, "device_type": "gamepad", "t_us": t_us}
-            for t_us, value in ((0, 1), (60_000_000, 0))
+            for t_us, value in ((0, 1), (40_000, 0))
             for kind, code in ((E.EV_KEY, E.BTN_SOUTH), (E.EV_ABS, E.ABS_X))
         ],
         macro_name="hold",
@@ -370,6 +415,9 @@ async def test_macro_hold_ends_with_its_gamepad(live_manager):
     await manager.set_virtual_gamepads(1)
     pad = manager.output_state.gamepad_uinput
     pad.writes.clear()
-    await manager.cancel_macro_playback()
+    if cancelled:
+        await manager.cancel_macro_playback()
+    else:
+        await asyncio.gather(*manager.macro_state.tasks.values())
 
     assert pad.writes == []

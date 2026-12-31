@@ -38,7 +38,7 @@ from tests.keymasqd.device_manager_support import (
 )
 
 
-def test_configure_virtual_gamepads_instantiates_bundled_joystick_template(
+def test_replace_virtual_gamepads_instantiates_bundled_joystick_template(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.delenv(outputs.TEST_UINPUT_ENV, raising=False)
@@ -61,7 +61,7 @@ def test_configure_virtual_gamepads_instantiates_bundled_joystick_template(
         }
     )
 
-    outputs.configure_virtual_gamepads(
+    outputs.replace_virtual_gamepads(
         manager,
         1,
         evdev_mod=SimpleNamespace(
@@ -623,7 +623,7 @@ class TestDeviceManagerHelpers:
         assert manager.output_state.mouse_uinput is None
         assert manager.output_state.virtual_gamepad_uinputs == {}
 
-    def test_configure_virtual_gamepads_logs_close_failures(
+    def test_close_virtual_gamepads_logs_close_failures(
         self,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
@@ -634,28 +634,15 @@ class TestDeviceManagerHelpers:
             def close(self) -> None:
                 raise self.exc
 
-        manager = SimpleNamespace(
-            output_state=SimpleNamespace(
-                virtual_gamepad_uinputs={
-                    "virtual-gamepad-1": _ClosingUInput(OSError("device gone")),
-                    "virtual-gamepad-2": _ClosingUInput(RuntimeError("close state invalid")),
-                },
-                virtual_gamepad_count=2,
-            )
-        )
+        retired = {
+            "virtual-gamepad-1": _ClosingUInput(OSError("device gone")),
+            "virtual-gamepad-2": _ClosingUInput(RuntimeError("close state invalid")),
+        }
         logger = logging.getLogger("keymasqd.devices")
 
         with caplog.at_level(logging.DEBUG, logger="keymasqd.devices"):
-            count = outputs.configure_virtual_gamepads(
-                manager,
-                0,
-                evdev_mod=SimpleNamespace(ecodes=evdev.ecodes),
-                log=logger,
-                uinput_writer=lambda device: device,
-            )
+            outputs.close_virtual_gamepads(retired, log=logger)
 
-        assert count == 0
-        assert manager.output_state.virtual_gamepad_uinputs == {}
         assert "Failed to close virtual gamepad virtual-gamepad-1: device gone" in caplog.text
         assert "Unexpected failure closing virtual gamepad virtual-gamepad-2" in caplog.text
         assert "RuntimeError: close state invalid" in caplog.text

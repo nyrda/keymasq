@@ -521,19 +521,18 @@ def _clear_held_output_bucket(
                 refcounts[bucket].clear()
 
 
-def forget_closed_gamepads(
+def forget_retired_gamepads(
     device_runtime: ActionRuntime,
-    closed: Mapping[str, object],
+    retired: Mapping[str, object],
 ) -> None:
-    """Drop what is tracked on virtual gamepads that were closed, by output ID."""
-    from keymasq.keymasqd.runtime.default_controller_route import controller_route
-
-    route = controller_route(device_runtime)
-    for output_id, uinput_dev in closed.items():
+    """Drop what is tracked on virtual gamepads that were replaced, by output ID."""
+    for output_id, uinput_dev in retired.items():
         _clear_held_output_bucket(device_runtime, f"gamepad:{output_id}")
         mark_passthrough_frame_closed(device_runtime, uinput_dev)
-        if route is not None:
-            route.forget_output(uinput_dev)
+        recorded = device_runtime.state.analog_gamepad_outputs
+        for state_key, output in list(recorded.items()):
+            if (output.output_id or "virtual-gamepad-1") == output_id:
+                del recorded[state_key]
 
 
 def release_all_keys(

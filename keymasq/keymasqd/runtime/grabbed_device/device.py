@@ -3,7 +3,7 @@ import errno
 import logging
 import os
 import time
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from types import SimpleNamespace
 from typing import NotRequired, TypedDict, cast
 
@@ -1041,14 +1041,6 @@ class GrabbedDevice:
             evdev_mod=evdev,
             uinput_writer=identity_uinput_writer,
         )
-
-    def replace_virtual_gamepads(
-        self,
-        closed: Mapping[str, object],
-        gamepad_uinput: evdev.UInput | None,
-    ) -> None:
-        self.gamepad_uinput = gamepad_uinput
-        outputs.forget_closed_gamepads(self, closed)
 
     def resolve_gamepad_output(self, output_id: str | None, context: str) -> object | None:
         if self._gamepad_output_resolver is None:

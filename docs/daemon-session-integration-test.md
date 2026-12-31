@@ -86,8 +86,9 @@ that the core runtime classes still work together:
   descriptor handoff, unchanged `hid-steam` gamepad output, detach on removal,
   re-attach on reconnection and daemon restart, and refusal of a non-root handoff
   client and of non-matching attach requests
-- a private user FUSE mount that denies root's descriptor inspection, and refusal
-  to skip that descriptor after the mount disappears from the holder's namespace
+- a private user FUSE mount that denies root's descriptor inspection, held by a
+  process with a changed root: skipped while the mount has `nodev`, refused without
+  it, and a device handle in such a process still found
 
 ## Layout
 

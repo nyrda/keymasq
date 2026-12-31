@@ -468,6 +468,7 @@ def test_denied_fd_inspection_refuses_masking_with_clear_error(tmp_path, monkeyp
 
     monkeypatch.setattr(Path, "iterdir", iterdir)
     monkeypatch.setattr(Path, "stat", stat)
+    monkeypatch.setattr(backend_module, "filesystem_of", Mock(side_effect=PermissionError))
 
     with pytest.raises(
         PermissionError,

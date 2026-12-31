@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ctypes
+import errno
 import os
 from pathlib import Path
 from typing import NamedTuple
@@ -23,7 +24,8 @@ class _StatFs(ctypes.Structure):
         ("f_namelen", ctypes.c_long),
         ("f_frsize", ctypes.c_long),
         ("f_flags", ctypes.c_long),
-        ("f_spare", ctypes.c_long * 4),
+        # The generic layout has 4 spare fields. MIPS64 writes 8 bytes more.
+        ("f_spare", ctypes.c_long * 8),
     ]
 
 
@@ -39,8 +41,11 @@ _statfs.restype = ctypes.c_int
 
 def filesystem_of(path: Path) -> Filesystem:
     """Return the filesystem type and mount flags of path from one kernel lookup."""
+    # 32-bit ABIs place f_flags elsewhere, so an answer there would be unproven.
+    if ctypes.sizeof(ctypes.c_long) != 8:
+        raise OSError(errno.ENOSYS, "statfs layout is unknown on this platform", str(path))
     result = _StatFs()
     if _statfs(os.fsencode(path), ctypes.byref(result)) != 0:
-        error = ctypes.get_errno()
-        raise OSError(error, os.strerror(error), str(path))
+        code = ctypes.get_errno()
+        raise OSError(code, os.strerror(code), str(path))
     return Filesystem(result.f_type, result.f_flags)

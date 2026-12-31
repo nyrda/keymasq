@@ -2,7 +2,14 @@ import asyncio
 import contextlib
 import errno
 import logging
-from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Sequence
+from collections.abc import (
+    AsyncGenerator,
+    AsyncIterator,
+    Awaitable,
+    Callable,
+    Mapping,
+    Sequence,
+)
 from dataclasses import replace
 from typing import Any, Protocol, cast
 
@@ -74,6 +81,7 @@ from keymasq.keymasqd.runtime.grab.state import (
 from keymasq.keymasqd.runtime.grabbed_device.device import GrabbedDevice
 from keymasq.keymasqd.runtime.grabbed_device.event import pipeline
 from keymasq.keymasqd.runtime.grabbed_device.event.rollover import resettle_rollover_group
+from keymasq.keymasqd.runtime.macro import outputs as macro_outputs
 from keymasq.keymasqd.runtime.macro.state import (
     DiagnosticRecorder,
     MacroRuntimeDeps,
@@ -275,6 +283,7 @@ class DeviceManager(CursorManagerMixin, MacroManagerMixin, ComboManagerMixin):
                 )
 
             def configure_outputs(configured_count: int) -> None:
+                previous = dict(self.output_state.virtual_gamepad_uinputs)
                 outputs.configure_virtual_gamepads(
                     cast(Any, self),
                     configured_count,
@@ -283,6 +292,7 @@ class DeviceManager(CursorManagerMixin, MacroManagerMixin, ComboManagerMixin):
                     uinput_writer=adapters.identity_uinput_writer,
                     config=config,
                 )
+                self._replace_virtual_gamepads(previous)
 
             result = await virtual_gamepads.reconfigure_virtual_gamepads(
                 count=clamped_count,
@@ -306,6 +316,24 @@ class DeviceManager(CursorManagerMixin, MacroManagerMixin, ComboManagerMixin):
             if virtual_devices is not None:
                 result["virtual_devices"] = config_to_json(config)
             return result
+
+    def _replace_virtual_gamepads(self, previous: Mapping[str, object]) -> None:
+        current = self.output_state.virtual_gamepad_uinputs
+        if current == previous:
+            return
+        closed = {
+            output_id: uinput
+            for output_id, uinput in previous.items()
+            if current.get(output_id) is not uinput
+        }
+        for devices in self.grabbed_devices.values():
+            for device in devices:
+                device.replace_virtual_gamepads(
+                    closed, cast(evdev.UInput | None, self.output_state.gamepad_uinput)
+                )
+        macro_outputs.forget_macro_held_outputs(
+            self, {f"gamepad:{output_id}" for output_id in closed}
+        )
 
     def resolve_gamepad_output(
         self,

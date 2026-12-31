@@ -114,6 +114,11 @@ class DefaultControllerRoute:
                 runtime.state.held_output_abs.pop(target.bucket, None)
             self.axes.pop(code, None)
 
+    def forget_output(self, uinput: object) -> None:
+        for code, target in list(self.axes.items()):
+            if target.uinput is uinput:
+                del self.axes[code]
+
 
 def controller_route(runtime: object) -> DefaultControllerRoute | None:
     route = getattr(runtime, "default_route", None)

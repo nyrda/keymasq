@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from typing import Any
 
@@ -230,6 +230,16 @@ def track_macro_abs_value(
         return
     held.add(key)
     held_refcount[key] = held_refcount.get(key, 0) + 1
+
+
+def forget_macro_held_outputs(manager: MacroManager, output_classes: Collection[str]) -> None:
+    """Drop holds on outputs that no longer exist, without writing releases."""
+    state = manager.macro_state
+    for held in (*state.instance_held.values(), *state.instance_held_abs.values()):
+        held.difference_update([key for key in held if key[0] in output_classes])
+    for refcounts in (state.held_refcount, state.held_abs_refcount):
+        for key in [key for key in refcounts if key[0] in output_classes]:
+            del refcounts[key]
 
 
 def release_macro_held_for_instance(

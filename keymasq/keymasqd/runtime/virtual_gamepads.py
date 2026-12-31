@@ -3,8 +3,9 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from itertools import chain
 from typing import cast
 
 import evdev
@@ -106,6 +107,18 @@ def physical_gamepad_output_device(devices: Sequence[object]) -> object | None:
     return None
 
 
+def _output_tasks(devices: Iterable[object]) -> list[asyncio.Task[object]]:
+    """Rapidfire and tap tasks, which keep writing to the output they started with."""
+    tasks: list[asyncio.Task[object]] = []
+    for device in devices:
+        state = getattr(device, "state", None)
+        for name in ("rapidfire_tasks", "tap_tasks"):
+            by_event = getattr(state, name, None)
+            if isinstance(by_event, dict):
+                tasks.extend(cast(dict[object, asyncio.Task[object]], by_event).values())
+    return tasks
+
+
 async def reconfigure_virtual_gamepads(
     *,
     count: int,
@@ -122,16 +135,12 @@ async def reconfigure_virtual_gamepads(
     if count == current_count and not configuration_changed:
         return {"status": "ok", "count": count}
 
-    cancelled_tasks: list[asyncio.Task[None]] = []
+    output_tasks: list[asyncio.Task[object]] = []
     await clear_combo_runtime()
     for devices in grabbed_devices.values():
         for device in devices:
-            state = getattr(device, "state", None)
-            rapidfire_tasks = getattr(state, "rapidfire_tasks", {})
-            if isinstance(rapidfire_tasks, dict):
-                for task in cast(dict[object, object], rapidfire_tasks).values():
-                    if isinstance(task, asyncio.Task) and not task.done():
-                        cancelled_tasks.append(cast(asyncio.Task[None], task))
+            # The release forgets rapidfire tasks before they have ended.
+            output_tasks.extend(_output_tasks([device]))
             release_outputs = getattr(device, "release_tracked_outputs", None)
             if callable(release_outputs):
                 release_outputs()
@@ -139,12 +148,15 @@ async def reconfigure_virtual_gamepads(
             if callable(reset_runtime):
                 await cast(Awaitable[object], reset_runtime())
 
-    if cancelled_tasks:
-        unique_tasks = list(dict.fromkeys(cancelled_tasks))
-        for task in unique_tasks:
-            if not task.done():
-                task.cancel()
-        await asyncio.gather(*unique_tasks, return_exceptions=True)
+    # Input keeps arriving until the outputs are closed, and can start more of them.
+    while output_tasks := [
+        task
+        for task in (*output_tasks, *_output_tasks(chain.from_iterable(grabbed_devices.values())))
+        if not task.done()
+    ]:
+        for task in output_tasks:
+            task.cancel()
+        await asyncio.gather(*output_tasks, return_exceptions=True)
 
     if output_devices_active:
         configure_outputs(count)

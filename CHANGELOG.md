@@ -1,58 +1,46 @@
 # Changelog
 
-## Unreleased
+## 0.22.0 - 2027-01-02
 
 ### Added
 
-- Added hardware presets: per-model TOML files that **Add New Device** uses to
-  name a device's controls and group its axes correctly. The bundled
-  **Steam Deck** preset sets up both trackpads with the vertical axis
-  corrected and the two analog triggers as separate axes.
-- Added an **Invert** switch per stick axis to **Edit Analog Input**, which
-  reverses the axis for every mapping that uses it.
-- Added an **Apply preset** button on the device tab profile toolbar to preview
-  and apply matching TOML profile presets to the selected profile and device,
-  including the bundled **Desktop mouse** gamepad preset. Applying fills only
-  unbound and passthrough controls and reuses existing saved analog controls.
-- Added a switch to each output in **Custom virtual devices** that turns the
-  virtual device off without losing its configuration or mappings.
-- Added `keymasq virtual-devices` to list, enable, disable, and toggle custom
-  virtual devices and to set the number of standard virtual gamepads.
-- Added **Connect Macro** and **Disconnect Macro** to Hardware Settings. They play
-  a saved macro when a device connects or has been gone for a set delay, for
-  example to run a command that turns a virtual gamepad on and off. By default the
-  disconnect macro also plays if the device is absent when Keymasq starts.
+- Added hardware presets, which name a controller's buttons and axes correctly
+  when you add it. Includes a **Steam Deck** preset.
+- Added profile presets. **Apply preset** on the device tab fills unmapped
+  controls. Includes a **Desktop mouse** preset for gamepads.
+- Added an **Invert** switch per stick axis.
+- Added a switch to turn a custom virtual device off without losing its
+  configuration or mappings, and `keymasq virtual-devices` to do it from the CLI.
+- Added connect and disconnect macros for devices, for example to turn a virtual
+  gamepad on only while its controller is connected.
+- Added profile actions to macros, which enable, disable, or toggle a profile.
+- Added window tracking in Gamescope, so profiles can follow the active game in
+  SteamOS Game Mode.
+- The AppImage can now be installed, updated, and removed from the GUI.
 
 ### Changed
 
-- Keymasq now needs Python 3.13, so the Debian package no longer installs on
-  Ubuntu 24.04 and distros based on it, such as Linux Mint 22 and Zorin OS 18.
-  Existing installs there stay on 0.21.1. Use the AppImage for newer versions.
-- Added support for Python 3.15. The unmaintained `dbus-next` dependency, which
-  fails to import there, is replaced with its maintained fork `dbus-fast`.
-- The action picker opens faster. Its tabs now load when you first open them.
-- Saving a super key or motion control opened from the device tab no longer
-  rebuilds the tab, so its scroll position and expanded sections are kept.
-- The GUI starts faster, especially with several devices configured.
-- **Activation Macro** and **Deactivation Macro** in Profile Settings now open the
-  searchable Macro Library instead of a long dropdown.
+- The standard virtual gamepad now has the same buttons as a real Xbox 360
+  controller, which fixes wrong buttons in some games. **D-pad mappings and macro
+  steps for it must be picked again**, and digital `btn_tl2` and `btn_tr2` targets
+  no longer work on it.
+- The Debian package no longer supports Ubuntu 24.04 and distros based on it,
+  such as Linux Mint 22 and Zorin OS 18, because Keymasq now needs Python 3.13.
+  Use the AppImage there.
+- The daemon now only accepts users with a UID from 1000 to 60513. For accounts
+  outside that range, such as some domain accounts, set `daemon_uid_max` or
+  `daemon_allowed_uids` in `security.toml`.
+- The GUI and the action picker open faster.
+- Added support for Python 3.15.
 
 ### Fixed
 
-- Fixed hardware masking failing on devices whose driver leaves one HID
-  interface unclaimed, such as the Logitech G29 wheel.
-- Fixed hardware masking being refused while a sandboxed process with a changed
-  root directory, such as Chrome in a rootless Podman container, had a file open
-  on a FUSE mount.
-- Fixed a key staying stuck down in the compositor when it was pressed at the
-  moment Keymasq took over the keyboard, for example while typing during a
-  daemon restart.
-- Fixed changes to the virtual gamepads failing halfway or losing a mapped
-  button press when a controller, tap action, or macro was using the gamepad at
-  that moment, and the repeated `Unexpected failure releasing gamepad ABS axes`
-  log errors afterwards.
-- Fixed a held trigger on a virtual gamepad being let go when another grabbed
-  device disconnected or was released.
+- Fixed a key getting stuck when pressed at the moment Keymasq takes over the
+  keyboard.
+- Fixed hardware masking failing on some devices, such as the Logitech G29, and
+  while some sandboxed apps are running.
+- Fixed lost or stuck gamepad inputs when virtual gamepads change or another
+  device disconnects.
 
 ## 0.21.1 - 2026-10-30
 

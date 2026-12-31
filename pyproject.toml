@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "keymasq"
-version = "0.21.1"
+version = "0.22.0"
 description = "Customize and remap keyboards, mice, and game controllers"
 readme = "README.md"
 authors = [{ name = "nyrda", email = "nyrda@keymasq.tools" }]

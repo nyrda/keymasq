@@ -1,6 +1,6 @@
 pkgbase = keymasq
 	pkgdesc = Customize and remap keyboards, mice, and game controllers
-	pkgver = 0.21.1
+	pkgver = 0.22.0
 	pkgrel = 1
 	url = https://keymasq.tools
 	arch = any
@@ -24,7 +24,7 @@ pkgbase = keymasq
 	depends = libxkbcommon
 	depends = polkit
 	depends = systemd
-	source = keymasq-0.21.1.tar.gz::https://repo.keymasq.tools/releases/keymasq-0.21.1.tar.gz
+	source = keymasq-0.22.0.tar.gz::https://repo.keymasq.tools/releases/keymasq-0.22.0.tar.gz
 	sha256sums = SKIP
 	install = keymasq.install
 

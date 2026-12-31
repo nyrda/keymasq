@@ -3,7 +3,7 @@
 
 # Maintainer: nyrda <nyrda@keymasq.tools>
 pkgname=keymasq
-pkgver=0.21.1
+pkgver=0.22.0
 pkgrel=1
 pkgdesc="Customize and remap keyboards, mice, and game controllers"
 arch=(

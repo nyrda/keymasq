@@ -65,6 +65,12 @@
   </keywords>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.22.0" date="2027-01-02">
+      <description>
+        <p>Adds hardware and profile presets including one for the Steam Deck, macros that play when a device connects or disconnects, an on/off switch for custom virtual devices, profile actions in macros, window tracking in SteamOS Game Mode, and AppImage installation and updates from the GUI.</p>
+        <p>Opens the GUI faster, and fixes stuck keys, hardware masking failures, and lost virtual gamepad inputs. D-pad mappings for the standard virtual gamepad must be picked again.</p>
+      </description>
+    </release>
     <release version="0.21.1" date="2026-10-30">
       <description>
         <p>Right-clicking a super key mapping opens that super key in the Super Keys dialog, and Fedora 45 packages are now available.</p>

@@ -1,3 +1,20 @@
+keymasq (0.22.0-1) unstable; urgency=medium
+
+  * Require Python 3.13, which drops Ubuntu 24.04 and distros based on it.
+  * Match the standard virtual gamepad to a real Xbox 360 controller. D-pad
+    mappings and macro steps for it must be picked again.
+  * Accept only users with a UID from 1000 to 60513 in the daemon by default.
+  * Add hardware and profile presets, including one for the Steam Deck, and
+    an invert switch for stick axes.
+  * Add a switch and CLI commands for custom virtual devices, and macros that
+    play when a device connects or disconnects.
+  * Add profile actions to macros and window tracking in Gamescope.
+  * Open the GUI and the action picker faster.
+  * Fix keys stuck when pressed during a keyboard grab, hardware masking
+    failures, and lost or stuck virtual gamepad inputs.
+
+ -- nyrda <nyrda@keymasq.tools>  Sat, 02 Jan 2027 00:00:00 +0000
+
 keymasq (0.21.1-1) unstable; urgency=medium
 
   * Open the mapped super key when right-clicking a super key mapping on
